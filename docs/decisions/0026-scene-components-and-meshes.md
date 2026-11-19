@@ -15,7 +15,7 @@ Several constraints shape the model. The module `scene` is in a lower layer than
 
 Bevy, the architectural reference of the project, allows one component of each type on an entity, finds components by type, and keeps the variants of a projection inside a `Projection` type. It represents a mesh as the two components `Mesh3d` and `MeshMaterial3d`, which refer to shared assets. The type of the material is a type parameter of `MeshMaterial3d`, and each type of material is drawn by systems that query for its own component, so this separation serves the queries of Bevy. A Bevy component is plain data that is unaware of its entity, and a Bevy query runs over grouped storage rather than over the hierarchy. spurv components, by contrast, are objects with methods, and JavaScript offers neither the value-type structs nor the shared-memory threads that make such storage profitable, as [0014](0014-scene-and-scene-nodes.md) observes.
 
-In Bevy, the term `Mesh` denotes the vertex data of a shape. In glTF, which milestone 6 loads, a mesh consists of primitives, each of which pairs vertex data with a material.
+In Bevy, the term `Mesh` denotes the vertex data of a shape. In glTF, which milestone 7 loads, a mesh consists of primitives, each of which pairs vertex data with a material.
 
 ## Decision
 

@@ -7,6 +7,7 @@ External projects are sources of knowledge, not of authority. A decision is ther
 | Math theory          | Dunn, Parberry, *3D Math Primer for Graphics and Game Development*, [gamemath.com](https://gamemath.com/book/) |
 | Math API             | glam (Rust)                                                                                                    |
 | Engine architecture  | Bevy                                                                                                           |
+| Input                | Unreal Engine Enhanced Input; bevy_enhanced_input (Rust)                                                       |
 | WebGPU, WGSL         | W3C specifications; [webgpufundamentals.org](https://webgpufundamentals.org/)                                  |
 | Rendering techniques | *Real-Time Rendering*, 4th ed.; Filament documentation                                                         |
 

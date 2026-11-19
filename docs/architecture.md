@@ -18,7 +18,7 @@ The rules for modules and layers are defined in [0010](decisions/0010-module-bou
 | 5     | `meshes`    | Renderable components            | Created |
 | 6     | `renderer`  | Rendering of a scene to a canvas | Created |
 
-The planned module is `lights` in layer 2.
+The planned modules are `input` in layer 1 and `lights` in layer 2.
 
 Three areas of the repository lie outside the layers: `src/testing` holds helpers used only by tests, `scripts/` holds the development tooling, and `examples/` holds one example per milestone.
 
@@ -31,9 +31,10 @@ A milestone is a vertical slice of the library that ends in a runnable example i
 | 1 | `01-cube`            | A rotating cube. `math` only; raw WebGPU; view and projection as plain `Matrix4`.                                                | Done    |
 | 2 | `02-hierarchy`       | A hierarchy of cubes and a camera node. `scene`; raw WebGPU; import checks; CI, added last.                                      | Done    |
 | 3 | `03-renderer`        | The scene of `02-hierarchy` through the public API. `gpu`, `renderer`, components, `cameras`, `geometry`, `materials`, `meshes`. | Done    |
-| 4 | `04-camera-controls` | Keyboard and pointer input, orbit and fly camera controllers.                                                                    | Planned |
-| 5 | `05-lighting`        | `lights` and lit materials.                                                                                                      | Planned |
-| 6 | `06-assets`          | Textures and model loading from glTF.                                                                                            | Planned |
+| 4 | `04-input`           | Keyboard and mouse input through actions and mapping contexts. `input`; an orbit camera that the example computes.               | Planned |
+| 5 | `05-camera-controls` | Orbit and fly camera controllers on top of `input`.                                                                              | Planned |
+| 6 | `06-lighting`        | `lights` and lit materials.                                                                                                      | Planned |
+| 7 | `07-assets`          | Textures and model loading from glTF.                                                                                            | Planned |
 
 Shadows, a frame graph, culling, and instancing follow these milestones and are not yet scheduled.
 
@@ -43,7 +44,8 @@ Until `renderer` exists, an example calls WebGPU directly, since the WebGPU rest
 
 This table lists the questions that span several modules; a question confined to one module is kept in the plan of that module.
 
-| Topic         | Question                                                                                             | Resolved in        |
-| ------------- | ---------------------------------------------------------------------------------------------------- | ------------------ |
-| Input         | Which modules and layers hold input and camera controllers, and which object measures the frame time | ADR of milestone 4 |
-| Asset loading | Which module holds the texture and model loaders                                                     | ADR of milestone 6 |
+| Topic              | Question                                                                    | Resolved in        |
+| ------------------ | --------------------------------------------------------------------------- | ------------------ |
+| Input              | Which module and layer hold input, and which object measures the frame time | ADR of milestone 4 |
+| Camera controllers | Which module and layer hold camera controllers                              | ADR of milestone 5 |
+| Asset loading      | Which module holds the texture and model loaders                            | ADR of milestone 7 |
