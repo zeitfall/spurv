@@ -1,4 +1,5 @@
 export {
+    Vector2,
     Vector3,
     Quaternion,
     Matrix4,
