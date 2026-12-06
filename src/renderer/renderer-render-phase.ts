@@ -2,9 +2,6 @@ import type { RenderDevice, RenderDeviceTexture } from '../gpu/index.ts';
 
 import type { RenderFrameResources, RenderFrameDrawList } from './types.ts';
 
-/**
- * A phase of a frame that draws the frame to the canvas from its frame resources and its frame draw list.
- */
 class RendererRenderPhase {
     #renderDevice: RenderDevice;
     #canvasContext: GPUCanvasContext;
@@ -16,14 +13,6 @@ class RendererRenderPhase {
 
     #boundVertexBuffers: GPUBuffer[];
 
-    /**
-     * Creates a render phase with the given render device and canvas context.
-     *
-     * @param renderDevice - The render device that creates the depth texture and receives the commands.
-     * @param canvasContext - The WebGPU context of the canvas to draw to.
-     *
-     * @remarks A canvas without area receives a depth texture of one texel on each side that it lacks.
-     */
     constructor(renderDevice: RenderDevice, canvasContext: GPUCanvasContext) {
         this.#renderDevice = renderDevice;
         this.#canvasContext = canvasContext;
@@ -58,14 +47,6 @@ class RendererRenderPhase {
         this.#boundVertexBuffers = [];
     }
 
-    /**
-     * Submits the draws of the given frame draw list to the GPU, with the given frame resources.
-     *
-     * @param frameResources - The frame resources of the current frame.
-     * @param frameDrawList - The frame draw list of the current frame.
-     *
-     * @remarks The depth texture takes the size of the canvas, which must have an area.
-     */
     execute(frameResources: RenderFrameResources, frameDrawList: RenderFrameDrawList) {
         const canvasElement = this.#canvasContext.canvas;
         const canvasTextureView = this.#canvasContext.getCurrentTexture().createView();

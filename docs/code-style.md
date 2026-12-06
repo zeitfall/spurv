@@ -32,8 +32,7 @@ These settings are declared in `.editorconfig`.
 
 ### Negation
 
-- The `!` operator appears only in a guard clause, that is, an `if` statement whose entire condition is `!` applied to a boolean and whose body is a single `return`, `continue`, `break`, or `throw`.
-- Every other negated boolean is written with `=== false`.
+- The logical `!` operator is forbidden. A negated boolean is written with `=== false`.
 - A value that is not a boolean is compared explicitly: `=== null`, `!== 0`.
 - The `!==` operator is unrestricted.
 - When an `if` statement has an `else` branch, the positive condition comes first. A condition is negative when it uses `=== false` or `!==`.
@@ -93,8 +92,8 @@ A file has one subject, which is one of the following:
 The parts of a file appear in this order:
 
 1. Imports.
-2. Local types.
-3. Module constants.
+2. Module constants.
+3. Local types.
 4. Side tables.
 5. Classes and functions.
 6. The shader of the class ([Shaders](#shaders)).
@@ -139,7 +138,7 @@ The statements form three parts, separated by one blank line and arranged in thi
 
 1. External modules (`node:` built-ins and packages), ordered alphabetically by source.
 2. The other modules of the library, in the order of the module table of the [architecture](architecture.md#modules-and-layers). One blank line separates each of these statements from the next.
-3. The files of the same module, in two blocks separated by one blank line: the statements that import values, followed by the `import type` statements. Within each block, the statements follow the order in which the `index.ts` of the module arranges its re-exports ([Exports](#exports)), that is, by the kind of the source file and then by the rule of its group. The order holds whether or not `index.ts` re-exports the file. Within a block, only a statement that spans several lines is set apart by blank lines ([Layout](#layout)).
+3. The files of the same module, in two blocks separated by one blank line: the statements that import values, followed by the `import type` statements. Within each block, the statements follow the order in which the `index.ts` of the module arranges its re-exports ([Exports](#exports)), that is, by the stage and the kind of the source file and then by the rule of its group. The order holds whether or not `index.ts` re-exports the file. Within a block, only a statement that spans several lines is set apart by blank lines ([Layout](#layout)).
 
 Test files arrange their imports as described in [Tests](#tests).
 
@@ -178,7 +177,7 @@ The `index.ts` of a module follows these rules:
 - The file contains only named re-exports, such as `export { ClassA } from './class-a.ts';` and `export type { InterfaceA } from './types.ts';`. `export *` is not used.
 - The file has one re-export for each source file. The names of a re-export keep the export order of that file and are laid out as the names of an import are.
 - A re-export that exists only for another module of the library is preceded by the comment `/** @internal */`. The tag stands on the re-export and never on the declaration ([0030](decisions/0030-code-style-reasons.md)).
-- The re-exports form groups, separated by one blank line, according to the kind of the source file. The groups appear in this order: classes, functions, enum objects and constants, and types. A lookup table file and a side table file count as files of functions.
+- The re-exports form groups, separated by one blank line, according to the stage ([Stages](#stages)) and the kind of the source file. The groups are ordered by stage, and the groups of one stage by kind in this order: classes, functions, enum objects and constants, and types. A lookup table file and a side table file count as files of functions.
 - Within the group of classes, a class precedes the classes that it owns or creates, and a base class precedes its subclasses. Value types are ordered by family: vectors, then quaternions, then matrices, and the types of one family by ascending dimension. Classes that none of these rules relates are ordered alphabetically by the path of their source.
 - Within every other group, the re-exports are ordered alphabetically by the path of their source.
 - Paths are compared without the file extension: `./enum-a.ts` precedes `./enum-a-sizes.ts`.
@@ -195,6 +194,13 @@ export type { InterfaceA } from './types.ts';
 ```
 
 The `index.ts` of the library has one re-export for each module. The modules appear in the order of the module table of the [architecture](architecture.md#modules-and-layers), one blank line separates each re-export from the next, and the names used as values precede the names that carry the `type` modifier.
+
+### Stages
+
+The [architecture](architecture.md#stages) lists the stages of some modules in order. Files, re-exports, and groups of types are ordered by stage under these rules:
+
+- A file belongs to the stage that its name contains as one or more consecutive words, and a group of types belongs to the stage of its first type. A name that contains several stages belongs to the one that the list places last.
+- An item of an earlier stage precedes an item of a later stage, and an item that belongs to no stage follows every item that belongs to one.
 
 ## Module scope
 
@@ -233,8 +239,8 @@ export { EnumA };
 - A lookup table is a frozen object that holds one entry for each value of an enum object.
 - A table records one property, and several properties of one enum form several tables.
 - The table is named after the relation it records, in the plural and without a suffix that names the container, such as `_MAP` or `_TABLE`.
-- The table lives in a file of its own that is named after it: `ENUM_A_SIZES` lives in `enum-a-sizes.ts`.
-- The table is never exported ([0030](decisions/0030-code-style-reasons.md)). Its file exports one function, whose name consists of `get` and one entry of the table and whose parameter has the type of the enum.
+- The table lives in a file of its own that is named after it: `ENUM_A_SIZES` lives in `enum-a-sizes.ts`. When the function of the table creates instances, the file is named after the type that the constructors share, followed by `factory`: the table of `createTypeA` lives in `type-a-factory.ts`.
+- The table is never exported ([0030](decisions/0030-code-style-reasons.md)). Its file exports one function, whose parameter has the type of the enum. The name of the function consists of `get` and one entry of the table, except when the table holds constructors and the code outside its file only creates instances from them: the function then returns a new instance, and its name consists of `create` and the name of the type that the constructors share.
 - The function is re-exported from `index.ts` only when another module requires it, and the re-export is marked `@internal`.
 
 ```ts
@@ -280,8 +286,8 @@ export { getInstanceOwner, setInstanceOwner };
 
 ### Scratch variables
 
-- A scratch variable is a module-level instance that a hot path reuses in place of a temporary allocation.
-- Its name consists of an underscore, the class name in camelCase with any digits kept, and an uppercase letter that counts from `A`: `_point2A`, `_point2B`.
+- A scratch variable is a module-level object that a hot path reuses in place of a temporary allocation.
+- Its name consists of an underscore, the name of its type in camelCase with any digits kept, and an uppercase letter that counts from `A`: `_point2A`, `_point2B`.
 - A scratch variable is never returned or stored.
 - The value of a scratch variable is never relied upon across a call to another function.
 
@@ -289,19 +295,59 @@ export { getInstanceOwner, setInstanceOwner };
 
 ### Placement
 
-- A type used only within its own file is local. It is declared after the imports and is not exported.
+- A type used only within its own file is local. It is declared after the module constants and is not exported.
 - A type shared by several files of one module is declared in the `types.ts` file of that module, is imported directly by those files, and is not re-exported from `index.ts`.
 - A type that another module uses, or that appears in a public signature as a parameter, an option, or a return value, is declared in `types.ts` and re-exported from `index.ts`. When the type is not part of the public API, the re-export is marked `@internal`.
 
 There is no global directory of types.
 
+### Order
+
+The declarations of a `types.ts` file are grouped by the prefixes of their names, as variables are ([Layout](#layout)):
+
+- Types whose names share a prefix form a group.
+- Within a group, a type whose name is the beginning of another name of the group precedes the type of that name: `TypeA` precedes `TypeAPart`.
+- The groups are ordered by stage ([Stages](#stages)) and then alphabetically by the name of their first type.
+- In a module that has stages, the groups of each stage open with a divider that names the stage in the plural, with its first letter in uppercase, and that is padded with hyphens to a width of 79 characters, as the dividers of methods are ([Method order](#method-order)). A stage that holds no type has no divider.
+
+```ts
+// Action states --------------------------------------------------------------
+```
+
+### Type maps
+
+A type map is an interface that holds one member for each value of an enum object, keyed by that value. It follows these rules:
+
+- The map is named after its members, followed by `Map`.
+- The map is declared in `types.ts` and is never exported.
+- The map is indexed only in the declaration of a type alias of the same file, and every other file uses that alias.
+- The alias has one type parameter, `T`, which is constrained to the type of the enum and defaults to it.
+- Within its group ([Order](#order)), the map follows the alias that indexes it.
+- An interface that is declared only as a member of a type map follows that map, and such interfaces appear in the order of the members of the map.
+
+```ts
+import type { ClassA } from './class-a.ts';
+import type { ClassB } from './class-b.ts';
+import type { EnumA } from './enum-a.ts';
+
+type EntryA<T extends EnumA = EnumA> = EntryAMap[T];
+
+interface EntryAMap {
+    [EnumA.KEY_A]: ClassA;
+    [EnumA.KEY_B]: ClassB;
+}
+
+export type { EntryA };
+```
+
 ### Annotations
 
-Return types are inferred. A return type is annotated in three cases only:
+Return types are inferred. A return type is annotated in four cases only:
 
 - on an abstract member;
 - where the compiler requires an annotation because of recursion;
-- to narrow a frozen or newly created value to a read-only type such as `Readonly<T>`, `ReadonlyMap<K, V>`, `ReadonlySet<T>`, or `readonly T[]`.
+- to narrow a frozen or newly created value to a read-only type such as `Readonly<T>`, `ReadonlyMap<K, V>`, `ReadonlySet<T>`, or `readonly T[]`;
+- where a returned object literal needs the annotation to give contextual types to the parameters of its functions.
 
 The remaining rules are these:
 
@@ -319,6 +365,7 @@ The remaining rules are these:
 - A parameter that accepts "none" is typed `T | null` and is required.
 - `?` appears only on the properties of options objects.
 - Absence is tested with `=== null`, and a value is never compared with `undefined`.
+- The optional chaining operator `?.` is forbidden in all of its forms: `objectA?.propertyA`, `objectA?.[keyA]`, and `functionA?.()`.
 - An omitted option is converted with `??` to its default value or to `null` before it is tested: `const valueA = options.optionA ?? null;`.
 - When a built-in API returns `undefined`, the value is converted before it is returned: `return this.#entries.get(key) ?? null;`.
 - A function that returns nothing exits early with a bare `return;`.
@@ -374,7 +421,7 @@ class Point2 {
 ### Method order
 
 - Public methods are grouped by responsibility, and both the groups and the methods within each group progress from fundamental to derived. The groups of a value type appear in this order: assignment, arithmetic, geometry, transformation, interpolation, comparison, and conversion.
-- Private methods follow stepdown order: each one sits below its first caller.
+- Private methods are grouped by responsibility, and the groups follow the order of the operations of the class. Each method is followed by the methods that it calls, and a method that several groups call follows all of them.
 - When the public methods of a class form more than one group, each group opens with a divider that is padded with hyphens to a width of 79 characters, indentation included. The private methods of such a class open with a `Private` divider.
 
 ```ts
@@ -401,6 +448,8 @@ class Point2 {
 
 Every other binding, local `const` included, uses camelCase.
 
+In CONSTANT_CASE, digits attach to the word they follow: a key derived from `Point2` is named `POINT2`, and `Base64Codec` becomes `BASE64_CODEC`.
+
 ### Acronyms
 
 - An acronym is written in uppercase inside an identifier: `HTTPClient`, `toJSON`, `loadURL`.
@@ -421,16 +470,26 @@ Code that implements a mathematical formula, outside of tests, may name its loca
 ### Booleans
 
 - A boolean property or accessor is named with an adjective or a participle (`enabled`, `visible`), or with a verb phrase when a single word is insufficient (`allowOverflow`). The `is` prefix is never used.
-- A boolean variable is named with a single adjective when that adjective identifies the state unambiguously. Otherwise its name begins with the subject, continues with `Is`, `Has`, or `Can`, and ends with the condition: `itemIsDisabled`, `nodeHasChildren`.
+- A boolean variable is named with a single adjective when that adjective identifies the state unambiguously. Otherwise its name begins with the subject, continues with `Is`, `Was`, `Has`, or `Can`, and ends with the condition: `itemIsDisabled`, `itemWasRemoved`, `nodeHasChildren`.
+- A boolean variable that states whether a collection already holds an item is named with the subject followed by `AlreadyExists`: `itemAlreadyExists`.
 - A method that answers a question is named with a verb: `equals()`, `contains()`, `intersects()`.
 
 ### Prepositions
 
-A method name takes a preposition only when the role of its argument is ambiguous without it: `projectOnto(vectorA)`. Symmetric operations and binary operations that store their result in the receiver take none: `distance(pointA)`, `subtract(fractionA)`.
+A method name takes a preposition only in two cases:
+
+- The role of its argument is ambiguous without the preposition: `projectOnto(vectorA)`.
+- The preposition names an operation of another object before or after which the method is called: `prepareForOperationA()`.
+
+Symmetric operations and binary operations that store their result in the receiver take none: `distance(pointA)`, `subtract(fractionA)`.
+
+### Parts of a class
+
+A class whose instances only one other class creates and uses, as parts of its implementation, begins with the name of that class. The parts of `ClassA` are named `ClassAPartA` and `ClassAPartB` and live in `class-a-part-a.ts` and `class-a-part-b.ts`.
 
 ### Prohibited names
 
-- The `_` prefix is reserved for scratch variables.
+- The `_` prefix is reserved for scratch variables and for unused parameters ([Parameters](#parameters)).
 - Interfaces carry no `I` prefix.
 - Abstract classes carry no `Abstract` or `Base` prefix.
 - Vague nouns such as `Manager`, `Helper`, `Util`, `Data`, or `Info` are not used. A name states the responsibility: `ResourceCache`, `ResourceLoader`.
@@ -490,9 +549,11 @@ All declarations of one kind share a template, which fixes the verb and the stru
 | New instance                    | `Creates a copy of this <type>.`                                                     | Creates a copy of this fraction.                                            |
 | Mutation of the receiver        | `Sets this <type> to <result>.`                                                      | Sets this fraction to the sum of itself and the given fraction.             |
 | Predicate                       | `Determines whether <condition>.`                                                    | Determines whether this fraction equals the given fraction.                 |
+| Boolean accessor                | `Indicates whether <condition>.`                                                     | Indicates whether this queue holds no tasks.                                |
 | Output into a target            | `Writes <noun phrase> into the given <noun>.`                                        | Writes the numerator and denominator of this fraction into the given array. |
 | Copy into a target              | `Copies <noun phrase> into the given <noun>.`                                        | Copies the bounds of this panel into the given rectangle.                   |
 | Computation into a target       | `Computes <noun phrase> into the given <noun>.`                                      | Computes the reduced form of this fraction into the given fraction.         |
+| Application to an argument      | `Applies <noun phrase> to the given <noun>.`                                         | Applies the discount of this coupon to the given price.                     |
 | Change of a collection          | `Appends <noun phrase> to <collection>.`, `Removes <noun phrase> from <collection>.` | Appends the given task to the end of this queue.                            |
 | Iterator                        | `Creates an iterator over <noun phrase>.`                                            | Creates an iterator over the tasks of this queue, in order.                 |
 | Lookup                          | `Looks up <noun phrase>.`                                                            | Looks up the task of this queue with the given name.                        |
@@ -552,7 +613,7 @@ Arguments are validated under these rules:
 - There is no separate validation mode for development builds.
 - A validation that several members of a class repeat is extracted into a function of the same file, and a validation that occurs once remains in its member. The name of the function begins with `assert` and states what is checked. The function takes the value to check, followed by the name of the calling member for the error message, and it returns nothing.
 
-An error message follows the format `<source>: expected <expectation>, received <actual>.` The source is `<Class>.<member>` for a member, `<Class>.constructor` for a constructor, and the function name for a free function.
+An error message follows the format `<source>: expected <expectation>, received <actual>.` The source is `<Class>.<member>` for a member, `<Class>.constructor` for a constructor, and the function name for a free function. The source names the class or the function that throws, also when it is absent from the public API, and never a class or a function through which the call arrives. An error that a `#private` method throws names the public member of the same class through which the call arrives.
 
 ```ts
 throw new RangeError(`ClassA.propertyA: expected a value in (0, 1), received ${value}.`);
@@ -568,10 +629,11 @@ throw new RangeError(`ClassA.propertyA: expected a value in (0, 1), received ${v
 
 - Boolean parameters are not used. Separate methods or an options property express the choice.
 - Value types take positional parameters, with default values for the optional ones.
-- A `#private` method on a hot path takes positional parameters, whatever their number.
+- A `#private` method on a hot path, and a function on a hot path that the `index.ts` of its module does not re-export, take positional parameters, whatever their number.
 - Any other function takes an options object when it has more than three parameters or more than one optional parameter: `new ClassA({ optionA, optionB })`.
 - A single optional parameter is positional, stands last, and has a default value: `methodA(array, arrayOffset = 0)`.
 - A method has exactly one signature. A parameter never selects the behavior of a method by its type, and each accepted type takes a separate method.
+- A parameter that a contract requires and an implementation does not use takes the prefix `_` before its name: `(_control, vector) => vector`.
 - An output parameter is named after the kind of object that it is, as an input parameter is, and it is documented. The name of the method states that the parameter receives a result, and the name of the parameter does not. When two parameters of one method are of the same kind, each is named after its role.
 
 ## Tests

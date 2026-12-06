@@ -559,7 +559,7 @@ describe('RenderDevice', () => {
             await settle();
 
             assert.equal(details.length, 1);
-            assert.deepEqual(details[0]?.messages, [message]);
+            assert.deepEqual(details[0].messages, [message]);
         });
 
         it('does not report a compilation without messages', async () => {
@@ -620,7 +620,8 @@ describe('RenderDevice', () => {
             device.createShaderModule('code');
             await settle();
 
-            assert.deepEqual(details[0]?.messages, [error]);
+            assert.equal(details.length, 1);
+            assert.deepEqual(details[0].messages, [error]);
         });
     });
 

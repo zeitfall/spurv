@@ -468,7 +468,7 @@ describe('Renderer', () => {
             canvas.height = 768;
             renderer.render(new Scene(), createCamera());
 
-            const depthStencilAttachment = renderPassDescriptors[0]?.depthStencilAttachment;
+            const depthStencilAttachment = renderPassDescriptors[0].depthStencilAttachment;
 
             assert.equal(textures.length, 2);
             assert.equal(textureAt(textures, 0).destroyCount, 1);
@@ -525,7 +525,7 @@ describe('Renderer', () => {
 
             assert.throws(() => renderer.render(scene, createCamera()), {
                 name: 'Error',
-                message: /^Renderer\.render: expected a geometry with the attribute NORMAL, /,
+                message: /^RendererPreparePhase\.execute: expected a geometry with the attribute NORMAL, /,
             });
         });
 

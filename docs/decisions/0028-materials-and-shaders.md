@@ -70,6 +70,6 @@ The answers build on these decisions:
 - A getter that returns a new descriptor on each call causes the renderer to compile a shader and to create a pipeline for each of these descriptors, without any error.
 - The library does not yet support a material that a consumer defines. Such a material requires the public export of the shared code and of the shader locations, a statement of the WGSL conventions as a public contract, and a third permitted form of inheritance in addition to those of 0018. It requires a new ADR and no change to the renderer.
 - The parameters of a material, such as a color, belong to its instance and occupy bind group 2. Their layout extends the descriptor and requires a new ADR.
-- The renderer does not compare the format of an attribute with the shader input. That check becomes necessary with the first format that is not a 32-bit float, in milestone 6.
+- The renderer does not compare the format of an attribute with the shader input. That check becomes necessary with the first format that is not a 32-bit float, in milestone 7.
 - The set of attribute names cannot exceed 16, which is the default limit of a device.
 - Variants of one shader require a new ADR.

@@ -2,7 +2,7 @@ import {
     RenderDevice,
     RenderDeviceState,
     type RenderDeviceEventType,
-    type RenderDeviceEventMap,
+    type RenderDeviceEventListener,
 } from '../gpu/index.ts';
 
 import type { Camera } from '../cameras/index.ts';
@@ -80,7 +80,7 @@ class Renderer {
      */
     addEventListener<T extends RenderDeviceEventType>(
         eventType: T,
-        eventListener: (event: RenderDeviceEventMap[T]) => void,
+        eventListener: RenderDeviceEventListener<T>,
         eventListenerOptions: EventListenerOptions = {},
     ) {
         this.#renderDevice.addEventListener(
@@ -101,7 +101,7 @@ class Renderer {
      */
     removeEventListener<T extends RenderDeviceEventType>(
         eventType: T,
-        eventListener: (event: RenderDeviceEventMap[T]) => void,
+        eventListener: RenderDeviceEventListener<T>,
         eventListenerOptions: EventListenerOptions = {},
     ) {
         this.#renderDevice.removeEventListener(
@@ -117,8 +117,8 @@ class Renderer {
      * @param scene - The scene to draw.
      * @param camera - The camera through which the scene is viewed.
      *
-     * @throws Error if this renderer is destroyed, or if a geometry of the scene lacks a vertex attribute that
-     * the shader of its material requires.
+     * @throws Error if this renderer is destroyed, if the given camera is not attached to a node, or if a geometry
+     * of the scene lacks a vertex attribute that the shader of its material requires.
      *
      * @remarks A renderer that has lost its device draws nothing.
      * @remarks A canvas without area is left unchanged.

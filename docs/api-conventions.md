@@ -54,6 +54,7 @@ The verb of a method names the kind of its destination and states whether the ca
 - An operation has no variant that takes both of its operands. A result that involves several operands is composed by chaining: `target.copy(a).add(b)`.
 - Matrices and quaternions also provide `premultiply(operand)`, which multiplies in the opposite order: `a.multiply(b)` sets `a` to `a * b`, and `a.premultiply(b)` sets `a` to `b * a`.
 - A method that sets the receiver to a named value or a standard construction of its type is named with the noun alone: `identity()`, `perspective()`.
+- `apply(value)` applies the receiver to the given value: it changes a given vector in place and returns it, and it returns the result for a number.
 
 A method that transforms a vector by a matrix is named after the class of the transformation:
 

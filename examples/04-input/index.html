@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>spurv: 04-input</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        span {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            padding: 0.5rem;
+            background-color: rgba(0, 0, 0, .25);
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <canvas></canvas>
+    <span>
+        Movement: WASD/Arrow Keys + Left/Right Shift + Space <br>
+        Look: Mouse Left Button + Mouse Move
+    </span>
+    <script type="module" src="./main.ts"></script>
+</body>
+</html>

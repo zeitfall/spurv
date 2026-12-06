@@ -14,18 +14,12 @@ import type { RenderBatch, RenderFramePacket } from './types.ts';
 
 const DEFAULT_MESH_COUNT = 64;
 
-/**
- * A phase of a frame that collects the data of the frame from a scene and a camera.
- */
 class RendererExtractPhase {
     #uniqueBatches: WeakMap<Geometry, WeakMap<Material, RenderBatch>>;
 
     #frameIndex: number;
     #framePacket: RenderFramePacket;
 
-    /**
-     * Creates an extract phase.
-     */
     constructor() {
         this.#uniqueBatches = new WeakMap();
 
@@ -39,19 +33,6 @@ class RendererExtractPhase {
         };
     }
 
-    /**
-     * Updates the frame packet for the current frame from the given scene and camera.
-     *
-     * @param scene - The scene to draw.
-     * @param camera - The camera through which the scene is viewed.
-     * @param canvasAspectRatio - The ratio of the width of the canvas to its height.
-     *
-     * @returns The frame packet of this extract phase.
-     *
-     * @throws Error if the given camera is not attached to a node.
-     *
-     * @remarks The frame packet is valid until the next call.
-     */
     execute(scene: Scene, camera: Camera, canvasAspectRatio: number) {
         this.#updateCameraPart(camera, canvasAspectRatio);
         this.#updateScenePart(scene);
