@@ -15,8 +15,8 @@ Graphics library based on WebGPU and TypeScript.
 
 ## Assistant
 
-- The key subsystems are `math`, `gpu`, `scene`, `renderer`, and the shaders. The author writes them, while the assistant explains and reviews them and implements one only when asked to.
-- The assistant writes all other code. When it is unclear whether a part belongs to a key subsystem, the assistant asks the author before writing it.
+- The author writes the modules of the library, shaders included. The assistant explains and reviews them and implements a part of a module only when the author asks for it.
+- The assistant writes all other code, such as the scripts and the helpers of the tests. When it is unclear whether a part belongs to a module, the assistant asks the author before writing it.
 - The assistant writes all tests and every comment in the repository, including the comments in code that the author writes.
 - The assistant runs only read-only `git` and `gh` commands. A command that changes the repository or the remote, such as a commit, push, merge, or pull request, is run only when the author explicitly asks for that command.
 - When the author ends a work session or asks to commit, the assistant proposes a git plan for the author to run. The plan lists the commands in order, stages files by explicit path, gives the commit message or the PR title and body according to [CONTRIBUTING.md](CONTRIBUTING.md#commit-convention), and explains each command in one line.
