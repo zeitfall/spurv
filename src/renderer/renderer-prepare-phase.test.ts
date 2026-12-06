@@ -377,7 +377,7 @@ describe('RendererPreparePhase', () => {
 
             assert.throws(() => preparePhase.execute(framePacket), {
                 name: 'Error',
-                message: 'Renderer.render: expected a geometry with the attribute NORMAL, received a geometry without it.',
+                message: 'RendererPreparePhase.execute: expected a geometry with the attribute NORMAL, received a geometry without it.',
             });
         });
 
@@ -524,8 +524,9 @@ describe('RendererPreparePhase', () => {
                     attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }],
                 },
             ]);
-            assert.equal(fragment?.entryPoint, 'fragmentStage');
-            assert.deepEqual(fragment?.targets, [{ format: PREFERRED_CANVAS_FORMAT }]);
+            assert.ok(fragment);
+            assert.equal(fragment.entryPoint, 'fragmentStage');
+            assert.deepEqual(fragment.targets, [{ format: PREFERRED_CANVAS_FORMAT }]);
             assert.deepEqual(primitive, { topology: 'triangle-list', cullMode: 'back' });
             assert.deepEqual(depthStencil, {
                 format: 'depth32float',

@@ -4,9 +4,6 @@ import type {
     RenderFrameDrawList,
 } from './types.ts';
 
-/**
- * A phase of a frame that orders the draws of the frame by render pipeline and by batch.
- */
 class RendererQueuePhase {
     #renderPipelineToBatchCount: Map<GPURenderPipeline, number>;
     #sortedBatchIndices: number[];
@@ -16,9 +13,6 @@ class RendererQueuePhase {
 
     #frameDrawList: RenderFrameDrawList;
 
-    /**
-     * Creates a queue phase.
-     */
     constructor() {
         this.#renderPipelineToBatchCount = new Map();
         this.#sortedBatchIndices = [];
@@ -33,16 +27,6 @@ class RendererQueuePhase {
         };
     }
 
-    /**
-     * Updates the frame draw list for the current frame from the given frame packet and frame resources.
-     *
-     * @param framePacket - The frame packet of the current frame.
-     * @param frameResources - The frame resources of the current frame.
-     *
-     * @returns The frame draw list of this queue phase.
-     *
-     * @remarks The frame draw list is valid until the next call.
-     */
     execute(framePacket: RenderFramePacket, frameResources: RenderFrameResources) {
         this.#sortBatches(frameResources);
         this.#sortMeshes(framePacket);

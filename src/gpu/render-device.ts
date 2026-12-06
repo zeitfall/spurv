@@ -3,7 +3,7 @@ import { RenderDeviceTexture } from './render-device-texture.ts';
 import { RenderDeviceEventType } from './render-device-event-type.ts';
 import { RenderDeviceState } from './render-device-state.ts';
 
-import type { RenderDeviceEventMap } from './types.ts';
+import type { RenderDeviceEventListener } from './types.ts';
 
 interface RenderDeviceOptions {
     adapterOptions?: GPURequestAdapterOptions;
@@ -103,7 +103,7 @@ class RenderDevice {
      */
     addEventListener<T extends RenderDeviceEventType>(
         eventType: T,
-        eventListener: (event: RenderDeviceEventMap[T]) => void,
+        eventListener: RenderDeviceEventListener<T>,
         eventListenerOptions: EventListenerOptions = {},
     ) {
         this.#eventTarget.addEventListener(
@@ -124,7 +124,7 @@ class RenderDevice {
      */
     removeEventListener<T extends RenderDeviceEventType>(
         eventType: T,
-        eventListener: (event: RenderDeviceEventMap[T]) => void,
+        eventListener: RenderDeviceEventListener<T>,
         eventListenerOptions: EventListenerOptions = {},
     ) {
         this.#eventTarget.removeEventListener(

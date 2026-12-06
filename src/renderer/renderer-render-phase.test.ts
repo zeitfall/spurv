@@ -75,11 +75,18 @@ function createFakeDevice() {
         return {
             beginRenderPass(descriptor: GPURenderPassDescriptor) {
                 const [colorAttachment] = descriptor.colorAttachments as GPURenderPassColorAttachment[];
+                const depthStencilAttachment = descriptor.depthStencilAttachment ?? null;
                 const commands: string[] = [];
+
+                let depthView: unknown = null;
+
+                if (depthStencilAttachment !== null) {
+                    depthView = depthStencilAttachment.view;
+                }
 
                 renderPasses.push({
                     colorView: colorAttachment.view,
-                    depthView: descriptor.depthStencilAttachment?.view,
+                    depthView,
                     commands,
                 });
 

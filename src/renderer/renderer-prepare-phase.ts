@@ -24,9 +24,6 @@ interface RendererPreparePhaseBufferRecord {
 
 const DEFAULT_MESH_COUNT = 64;
 
-/**
- * A phase of a frame that creates and updates the GPU resources of the frame from its frame packet.
- */
 class RendererPreparePhase {
     #renderDevice: RenderDevice;
 
@@ -49,11 +46,6 @@ class RendererPreparePhase {
 
     #frameResources: RenderFrameResources;
 
-    /**
-     * Creates a prepare phase with the given render device.
-     *
-     * @param renderDevice - The render device that creates the GPU resources.
-     */
     constructor(renderDevice: RenderDevice) {
         this.#renderDevice = renderDevice;
 
@@ -119,17 +111,6 @@ class RendererPreparePhase {
         };
     }
 
-    /**
-     * Updates the frame resources for the current frame from the given frame packet.
-     *
-     * @param framePacket - The frame packet of the current frame.
-     *
-     * @returns The frame resources of this prepare phase.
-     *
-     * @throws Error if a geometry of the frame lacks a vertex attribute that the shader of its material requires.
-     *
-     * @remarks The frame resources are valid until the next call.
-     */
     execute(framePacket: RenderFramePacket) {
         this.#prepareCameraResources(framePacket);
         this.#prepareMeshResources(framePacket);
@@ -191,7 +172,7 @@ class RendererPreparePhase {
             const attribute = batch.geometry.getAttribute(attributeName);
 
             if (attribute === null) {
-                throw new Error(`Renderer.render: expected a geometry with the attribute ${attributeName}, received a geometry without it.`);
+                throw new Error(`RendererPreparePhase.execute: expected a geometry with the attribute ${attributeName}, received a geometry without it.`);
             }
 
             attributes.push(attribute);
