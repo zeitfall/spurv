@@ -74,5 +74,5 @@ Every list item is a complete sentence under the documentation rules of [CONTRIB
 | [0028](0028-materials-and-shaders.md)          | Materials and shaders                 | Accepted           |
 | [0029](0029-render-world-and-gpu-resources.md) | Render world and GPU resources        | Accepted           |
 | [0030](0030-code-style-reasons.md)             | Reasons for code style rules          | Accepted           |
-| [0031](0031-input-system.md)                   | Input system                          | Proposed           |
-| [0032](0032-input-devices.md)                  | Input devices                         | Proposed           |
+| [0031](0031-input-system.md)                   | Input system                          | Accepted           |
+| [0032](0032-input-devices.md)                  | Input devices                         | Accepted           |
