@@ -72,8 +72,8 @@ class InputSystem {
             throw new RangeError('InputSystem.removeDevice: expected a device of this system, received a device that this system does not hold.');
         }
 
-        this.#deviceRegistry.removeDevice(device);
         deleteInputDeviceSystem(device);
+        this.#deviceRegistry.removeDevice(device);
 
         return this;
     }
@@ -104,7 +104,7 @@ class InputSystem {
      * @param priority - The priority of the context, where a larger number denotes a higher priority.
      * @param context - The context to append.
      *
-     * @throws RangeError if this system already holds the given context.
+     * @throws RangeError if the given priority is not an integer, or if this system already holds the given context.
      *
      * @remarks A control that is held when the context is appended reaches the context only after its release.
      * @remarks A control that a mapping of the context uses is withheld from the contexts of a lower priority until

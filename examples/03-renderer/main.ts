@@ -163,13 +163,24 @@ scene.root.addChild(cameraNode);
 const renderer = await Renderer.create(canvasElement);
 
 const canvasResizeObserver = new ResizeObserver((entries) => {
-    const { devicePixelContentBoxSize } = entries[0];
-    const { inlineSize, blockSize } = devicePixelContentBoxSize[0];
-
     const maxCanvasSizePerDimension = renderer.maxCanvasSizePerDimension;
 
-    canvasElement.width = clamp(inlineSize, 1, maxCanvasSizePerDimension);
-    canvasElement.height = clamp(blockSize, 1, maxCanvasSizePerDimension);
+    const { contentBoxSize, devicePixelContentBoxSize } = entries[0];
+
+    let canvasWidth;
+    let canvasHeight;
+
+    if (devicePixelContentBoxSize) {
+        canvasWidth = devicePixelContentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelContentBoxSize[0].blockSize;
+    }
+    else {
+        canvasWidth = devicePixelRatio * contentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelRatio * contentBoxSize[0].blockSize;
+    }
+
+    canvasElement.width = clamp(canvasWidth, 1, maxCanvasSizePerDimension);
+    canvasElement.height = clamp(canvasHeight, 1, maxCanvasSizePerDimension);
 });
 
 canvasResizeObserver.observe(canvasElement);
@@ -185,7 +196,7 @@ function renderFrame(elapsedTime: number) {
     cubeC.transform.rotation.setFromAxisAngle(CUBE_C_SPIN_AXIS, CUBE_C_SPIN_SPEED * elapsedTimeInSeconds);
     cubeCOrbit.transform.rotation.setFromAxisAngle(CUBE_C_ORBIT_AXIS, CUBE_C_ORBIT_SPEED * elapsedTimeInSeconds);
 
-    scene.update();
+    scene.update(elapsedTimeInSeconds);
 
     renderer.render(scene, camera);
 

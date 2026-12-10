@@ -30,6 +30,7 @@ class InputSystemDeviceRegistry {
         }
 
         this.#deviceDrivers.set(device, deviceDriver);
+
         deviceDriver.attach();
     }
 
@@ -40,8 +41,9 @@ class InputSystemDeviceRegistry {
             throw new RangeError('InputSystemDeviceRegistry.removeDevice: expected a device of this registry, received a device that this registry does not hold.');
         }
 
-        this.#deviceDrivers.delete(device);
         deviceDriver.detach();
+
+        this.#deviceDrivers.delete(device);
 
         this.#deviceRecordQueue = this.#deviceRecordQueue.filter((record) => record.device !== device);
     }
@@ -97,7 +99,7 @@ class InputSystemDeviceRegistry {
     }
 
     copyControlValueTo(controlReference: InputControlReference, vector: Vector2) {
-        vector.set(0, 0);
+        vector.zero();
 
         for (const [device, deviceDriver] of this.#deviceDrivers) {
             if (controlReference.deviceType !== device.type) {

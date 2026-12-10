@@ -1,4 +1,10 @@
-import { lerp } from './scalar.ts';
+import {
+    clamp,
+    lerp,
+    dampingFactor,
+} from './scalar.ts';
+
+import type { Quaternion } from './quaternion.ts';
 
 /**
  * A vector in three-dimensional space.
@@ -50,6 +56,13 @@ class Vector3 {
         this.z = z;
 
         return this;
+    }
+
+    /**
+     * Sets this vector to the zero vector.
+     */
+    zero() {
+        return this.set(0, 0, 0);
     }
 
     /**
@@ -129,6 +142,22 @@ class Vector3 {
         return this.scale(-1);
     }
 
+    /**
+     * Sets this vector to the component-wise clamp of itself between the given bounds.
+     *
+     * @param min - The lower bounds.
+     * @param max - The upper bounds.
+     *
+     * @remarks A lower bound greater than the upper bound yields the upper bound.
+     */
+    clamp(min: Vector3, max: Vector3) {
+        return this.set(
+            clamp(this.x, min.x, max.x),
+            clamp(this.y, min.y, max.y),
+            clamp(this.z, min.z, max.z),
+        );
+    }
+
     // Geometry ---------------------------------------------------------------
 
     /**
@@ -181,6 +210,34 @@ class Vector3 {
         return this.scale(1 / length);
     }
 
+    // Transformation ---------------------------------------------------------
+
+    /**
+     * Sets this vector to its rotation by the given quaternion.
+     *
+     * @param quaternion - The rotation.
+     */
+    rotate(quaternion: Quaternion) {
+        const qx = quaternion.x;
+        const qy = quaternion.y;
+        const qz = quaternion.z;
+        const qw = quaternion.w;
+
+        const tx = 2 * (qy * this.z - qz * this.y);
+        const ty = 2 * (qz * this.x - qx * this.z);
+        const tz = 2 * (qx * this.y - qy * this.x);
+
+        const ux = qy * tz - qz * ty;
+        const uy = qz * tx - qx * tz;
+        const uz = qx * ty - qy * tx;
+
+        return this.set(
+            this.x + qw * tx + ux,
+            this.y + qw * ty + uy,
+            this.z + qw * tz + uz,
+        );
+    }
+
     // Interpolation ----------------------------------------------------------
 
     /**
@@ -195,6 +252,19 @@ class Vector3 {
             lerp(this.y, vector.y, factor),
             lerp(this.z, vector.z, factor),
         );
+    }
+
+    /**
+     * Sets this vector to the exponential damping of itself toward the given vector over the given duration.
+     *
+     * @param vector - The target vector.
+     * @param rate - The rate of the damping.
+     * @param deltaTime - The duration.
+     *
+     * @remarks The rate is per second, and the duration is in seconds.
+     */
+    damp(vector: Vector3, rate: number, deltaTime: number) {
+        return this.lerp(vector, dampingFactor(rate, deltaTime));
     }
 
     // Comparison -------------------------------------------------------------

@@ -1,6 +1,6 @@
 # 0018. Encapsulation and inheritance
 
-- Status: Accepted
+- Status: Superseded by 0033
 - Date: 2026-11-08
 
 ## Context

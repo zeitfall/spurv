@@ -9,4 +9,5 @@ export {
     clamp,
     lerp,
     inverseLerp,
+    dampingFactor,
 } from './scalar.ts';

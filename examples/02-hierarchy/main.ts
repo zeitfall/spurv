@@ -53,12 +53,24 @@ canvasContext.configure({
 let depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
 
 const canvasResizeObserver = new ResizeObserver((entries) => {
-    const { devicePixelContentBoxSize } = entries[0];
-    const { inlineSize, blockSize } = devicePixelContentBoxSize[0];
     const maxTextureSize = gpuDevice.limits.maxTextureDimension2D;
 
-    canvasElement.width = clamp(inlineSize, 1, maxTextureSize);
-    canvasElement.height = clamp(blockSize, 1, maxTextureSize);
+    const { contentBoxSize, devicePixelContentBoxSize } = entries[0];
+
+    let canvasWidth;
+    let canvasHeight;
+
+    if (devicePixelContentBoxSize) {
+        canvasWidth = devicePixelContentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelContentBoxSize[0].blockSize;
+    }
+    else {
+        canvasWidth = devicePixelRatio * contentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelRatio * contentBoxSize[0].blockSize;
+    }
+
+    canvasElement.width = clamp(canvasWidth, 1, maxTextureSize);
+    canvasElement.height = clamp(canvasHeight, 1, maxTextureSize);
 
     depthStencilTexture.destroy();
     depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
@@ -313,7 +325,7 @@ function renderFrame(elapsedTime: number) {
     cubeC.transform.rotation.setFromAxisAngle(CUBE_C_SPIN_AXIS, CUBE_C_SPIN_SPEED * elapsedTimeInSeconds);
     cubeCOrbit.transform.rotation.setFromAxisAngle(CUBE_C_ORBIT_AXIS, CUBE_C_ORBIT_SPEED * elapsedTimeInSeconds);
 
-    scene.update();
+    scene.update(elapsedTimeInSeconds);
 
     cubeA.writeWorldMatrixToArray(cubeWorldMatricesArray, 0);
     cubeB.writeWorldMatrixToArray(cubeWorldMatricesArray, 16);

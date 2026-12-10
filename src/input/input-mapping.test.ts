@@ -14,6 +14,8 @@ import { InputActionValueType } from './input-action-value-type.ts';
 
 import type { InputModifier } from './types.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 function createKeySource() {
     return new InputControlSource({ deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SPACE });
 }
@@ -215,7 +217,7 @@ describe('InputMapping', () => {
 
             mapping.addTrigger(triggerA).addTrigger(triggerB);
 
-            assert.deepEqual([...mapping.triggers()], [triggerA, triggerB]);
+            assertArrayIdentical([...mapping.triggers()], [triggerA, triggerB]);
         });
 
         it('throws a TypeError for an object that has the shape of a trigger but no driver', () => {
@@ -259,7 +261,7 @@ describe('InputMapping', () => {
             mapping.addTrigger(triggerA).addTrigger(triggerB).addTrigger(triggerC);
             mapping.removeTrigger(triggerB);
 
-            assert.deepEqual([...mapping.triggers()], [triggerA, triggerC]);
+            assertArrayIdentical([...mapping.triggers()], [triggerA, triggerC]);
         });
 
         it('accepts the trigger again once it is removed', () => {
@@ -268,7 +270,7 @@ describe('InputMapping', () => {
 
             mapping.addTrigger(trigger).removeTrigger(trigger).addTrigger(trigger);
 
-            assert.deepEqual([...mapping.triggers()], [trigger]);
+            assertArrayIdentical([...mapping.triggers()], [trigger]);
         });
 
         it('throws for a trigger that the mapping does not hold', () => {

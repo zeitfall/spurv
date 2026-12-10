@@ -58,10 +58,10 @@ Every list item is a complete sentence under the documentation rules of [CONTRIB
 | [0012](0012-examples-via-public-api.md)        | Examples via the public API           | Superseded by 0017 |
 | [0013](0013-reversed-z-depth.md)               | Reversed-Z depth                      | Accepted           |
 | [0014](0014-scene-and-scene-nodes.md)          | Scene and scene nodes                 | Accepted           |
-| [0015](0015-transform-versions.md)             | Transform versions                    | Accepted           |
+| [0015](0015-transform-versions.md)             | Transform versions                    | Superseded by 0035 |
 | [0016](0016-examples-on-github-pages.md)       | Examples on GitHub Pages              | Superseded by 0017 |
 | [0017](0017-toolchain-and-examples.md)         | Toolchain and examples                | Accepted           |
-| [0018](0018-encapsulation-and-inheritance.md)  | Encapsulation and inheritance         | Accepted           |
+| [0018](0018-encapsulation-and-inheritance.md)  | Encapsulation and inheritance         | Superseded by 0033 |
 | [0019](0019-scene-components.md)               | Scene components                      | Superseded by 0026 |
 | [0020](0020-gpu-layer-scope.md)                | Scope of the GPU layer                | Accepted           |
 | [0021](0021-render-device.md)                  | Render device                         | Accepted           |
@@ -76,3 +76,6 @@ Every list item is a complete sentence under the documentation rules of [CONTRIB
 | [0030](0030-code-style-reasons.md)             | Reasons for code style rules          | Accepted           |
 | [0031](0031-input-system.md)                   | Input system                          | Accepted           |
 | [0032](0032-input-devices.md)                  | Input devices                         | Accepted           |
+| [0033](0033-scene-component-lifecycle.md)      | Scene component lifecycle             | Accepted           |
+| [0034](0034-controllers.md)                    | Controllers                           | Accepted           |
+| [0035](0035-scene-update-pass.md)              | Scene update pass                     | Accepted           |

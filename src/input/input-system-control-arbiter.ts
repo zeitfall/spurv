@@ -181,7 +181,7 @@ class InputSystemControlArbiter {
             const controlValueMagnitude = this.#deviceRegistry.getControlValueMagnitude(controlReference);
 
             if (controlValueMagnitude !== 0) {
-                return vector.set(0, 0);
+                return vector.zero();
             }
 
             mappingControlReaderEntry.excludedControlReferences.splice(excludedControlReferenceIndex, 1);
@@ -190,7 +190,7 @@ class InputSystemControlArbiter {
         const claimedControlContextPriority = this.#getClaimedControlContextPriority(controlReference);
 
         if (claimedControlContextPriority !== null && claimedControlContextPriority > mappingControlReaderEntry.contextPriority) {
-            return vector.set(0, 0);
+            return vector.zero();
         }
 
         this.#deviceRegistry.copyControlValueTo(controlReference, vector);

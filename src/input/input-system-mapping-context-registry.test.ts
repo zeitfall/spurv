@@ -10,6 +10,8 @@ import { InputSystemMappingContextRegistry } from './input-system-mapping-contex
 import { InputAction } from './input-action.ts';
 import { InputActionValueType } from './input-action-value-type.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 function createMapping() {
     const action = new InputAction(InputActionValueType.BOOLEAN);
 
@@ -42,6 +44,25 @@ describe('InputSystemMappingContextRegistry', () => {
                 message: /^InputSystemMappingContextRegistry\.addMappingContext: /,
             });
         });
+
+        it('throws a RangeError for a priority that is not an integer', () => {
+            const registry = new InputSystemMappingContextRegistry();
+
+            for (const priority of [0.5, NaN, Infinity]) {
+                assert.throws(() => registry.addMappingContext(priority, createContext()), {
+                    name: 'RangeError',
+                    message: /^InputSystemMappingContextRegistry\.addMappingContext: /,
+                });
+            }
+        });
+
+        it('does not hold a context that is rejected for its priority', () => {
+            const context = createContext();
+            const registry = new InputSystemMappingContextRegistry();
+
+            assert.throws(() => registry.addMappingContext(0.5, context), RangeError);
+            assert.equal(registry.getMappingContextPriority(context), null);
+        });
     });
 
     describe('removeMappingContext()', () => {
@@ -56,7 +77,7 @@ describe('InputSystemMappingContextRegistry', () => {
 
             registry.removeMappingContext(contextA);
 
-            assert.deepEqual([...registry.mappings()], [mappingB]);
+            assertArrayIdentical([...registry.mappings()], [mappingB]);
         });
 
         it('throws a RangeError for a context that the registry does not hold', () => {
@@ -109,7 +130,7 @@ describe('InputSystemMappingContextRegistry', () => {
             registry.addMappingContext(0, createContext(mappingC));
             registry.addMappingContext(2, createContext(mappingA));
 
-            assert.deepEqual([...registry.mappings()], [mappingA, mappingB, mappingC]);
+            assertArrayIdentical([...registry.mappings()], [mappingA, mappingB, mappingC]);
         });
 
         it('yields the mappings of a context in the order in which the context holds them', () => {
@@ -119,7 +140,7 @@ describe('InputSystemMappingContextRegistry', () => {
 
             registry.addMappingContext(0, createContext(mappingA, mappingB));
 
-            assert.deepEqual([...registry.mappings()], [mappingA, mappingB]);
+            assertArrayIdentical([...registry.mappings()], [mappingA, mappingB]);
         });
 
         it('yields a mapping that is added to a context after the context has been added', () => {
@@ -130,7 +151,7 @@ describe('InputSystemMappingContextRegistry', () => {
             registry.addMappingContext(0, context);
             context.addMapping(mapping);
 
-            assert.deepEqual([...registry.mappings()], [mapping]);
+            assertArrayIdentical([...registry.mappings()], [mapping]);
         });
 
         it('yields nothing when the registry holds no context', () => {

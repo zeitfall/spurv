@@ -7,6 +7,8 @@ import { InputVector2LimitLengthModifier } from './input-vector2-limit-length-mo
 import { InputAction } from './input-action.ts';
 import { InputActionValueType } from './input-action-value-type.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 const INVALID_MAX_LENGTHS = [-1, Number.NaN, Number.POSITIVE_INFINITY];
 
 describe('InputVector2LimitLengthModifier', () => {
@@ -142,6 +144,6 @@ describe('InputVector2LimitLengthModifier', () => {
 
         action.addModifier(modifier);
 
-        assert.deepEqual([...action.modifiers()], [modifier]);
+        assertArrayIdentical([...action.modifiers()], [modifier]);
     });
 });

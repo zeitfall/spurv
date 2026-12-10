@@ -5,6 +5,8 @@ import { InputNumberScaleModifier } from './input-number-scale-modifier.ts';
 import { InputAction } from './input-action.ts';
 import { InputActionValueType } from './input-action-value-type.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 const NON_FINITE_FACTORS = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
 
 describe('InputNumberScaleModifier', () => {
@@ -86,6 +88,6 @@ describe('InputNumberScaleModifier', () => {
 
         action.addModifier(modifier);
 
-        assert.deepEqual([...action.modifiers()], [modifier]);
+        assertArrayIdentical([...action.modifiers()], [modifier]);
     });
 });

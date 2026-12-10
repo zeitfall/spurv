@@ -50,7 +50,7 @@ function addDeviceStub<T extends InputDeviceType>(deviceRegistry: InputSystemDev
             const stubVector = stub.vectors.get(control) ?? null;
 
             if (stubVector === null) {
-                return vector.set(0, 0);
+                return vector.zero();
             }
 
             return vector.copy(stubVector);
@@ -398,7 +398,7 @@ describe('InputSystemControlArbiter', () => {
             arbiter.prepareMappingControlReader(mapping).copyValueTo(deltaReference, new Vector2());
             arbiter.excludeMappingControls(mapping);
             arbiter.prepareMappingControlReader(mapping).copyValueTo(deltaReference, vectorWhileMoving);
-            delta.set(0, 0);
+            delta.zero();
             arbiter.prepareMappingControlReader(mapping).copyValueTo(deltaReference, new Vector2());
             delta.set(1, 0);
             arbiter.prepareMappingControlReader(mapping).copyValueTo(deltaReference, vectorAfterStop);
@@ -448,7 +448,7 @@ describe('InputSystemControlArbiter', () => {
             mouse.vectors.set(InputMouseDeviceControl.DELTA, delta);
             arbiter.prepareMappingControlReader(higherMapping).copyValueTo(deltaReference, new Vector2());
             arbiter.claimMappingControls(higherMapping);
-            delta.set(0, 0);
+            delta.zero();
             arbiter.releaseClaimedControls();
             delta.set(1, 0);
             arbiter.prepareMappingControlReader(lowerMapping).copyValueTo(deltaReference, vector);

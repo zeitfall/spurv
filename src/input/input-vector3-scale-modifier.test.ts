@@ -7,6 +7,8 @@ import { InputVector3ScaleModifier } from './input-vector3-scale-modifier.ts';
 import { InputAction } from './input-action.ts';
 import { InputActionValueType } from './input-action-value-type.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 describe('InputVector3ScaleModifier', () => {
     describe('constructor()', () => {
         it('rejects a factor that is not finite and names its axis', () => {
@@ -75,6 +77,6 @@ describe('InputVector3ScaleModifier', () => {
 
         action.addModifier(modifier);
 
-        assert.deepEqual([...action.modifiers()], [modifier]);
+        assertArrayIdentical([...action.modifiers()], [modifier]);
     });
 });

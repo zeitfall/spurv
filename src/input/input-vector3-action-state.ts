@@ -82,7 +82,7 @@ class InputVector3ActionState {
     }
 
     #resetValue() {
-        this.#value.set(0, 0, 0);
+        this.#value.zero();
     }
 
     #setPhase(phase: InputActionPhase) {

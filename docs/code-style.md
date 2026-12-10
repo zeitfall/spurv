@@ -27,6 +27,7 @@ These settings are declared in `.editorconfig`.
 - A comma-separated list that spans several lines ends with a trailing comma, and a single-line list takes none. The rule covers arrays, objects, parameters, arguments, type parameters, tuples, imports, and exports.
 - Every control-flow body is enclosed in braces. The opening brace stays on the line of the statement, the body begins on the next line, and `else`, `catch`, and `finally` begin on the line after the closing brace.
 - In the product of a scalar and a component, the scalar comes first: `scalarA * this.x`. A product of two components keeps the operand order of the formula it implements: `this.x * variableA.x`.
+- Exponentiation is written with `Math.pow`, and the operator `**` is not used.
 - The parameters of an arrow function are always parenthesized: `(value) => value * 2`.
 - Braces have inner spaces and brackets have none: `{ a, b }`, `[1, 2]`.
 
@@ -351,7 +352,7 @@ Return types are inferred. A return type is annotated in four cases only:
 
 The remaining rules are these:
 
-- An internal collection is never returned, with or without a read-only annotation ([0018](decisions/0018-encapsulation-and-inheritance.md)).
+- An internal collection is never returned, with or without a read-only annotation ([0033](decisions/0033-scene-component-lifecycle.md)).
 - An object that holds only the result of a method on a hot path is not an internal collection: the instance retains the object, updates it in place, and returns it by reference ([0029](decisions/0029-render-world-and-gpu-resources.md)). The code that receives the object only reads it and does not keep it beyond the next call of the method.
 - An `interface` describes object shapes and class contracts. A `type` alias is used only for what an interface cannot express, such as unions, tuples, function types, mapped types, and conditional types.
 - A value of unknown type is typed as `unknown` and narrowed before use.
@@ -388,13 +389,13 @@ Members appear in the following order:
 
 ### Fields and initialization
 
-- Every field of a class that is not a value type is `#private` and is exposed through getters ([0018](decisions/0018-encapsulation-and-inheritance.md)).
+- Every field of a class that is not a value type is `#private` and is exposed through getters ([0033](decisions/0033-scene-component-lifecycle.md)).
 - A value type that stores its components in an array keeps the array in a `#private` field behind a getter ([0030](decisions/0030-code-style-reasons.md)).
 - Fields are declared without initializers. Instance fields are assigned in the constructor, and static fields in the static initialization block (`static {}`).
 - A constructor never calls a public or `protected` method of `this` ([0030](decisions/0030-code-style-reasons.md)).
 - A static constant is deeply immutable. It is held in a `static #` field that contains an `Object.freeze`d instance, is assigned in `static {}`, and is exposed through a getter named in CONSTANT_CASE.
 - A type whose storage cannot be frozen, such as a typed array, has no static constants.
-- A member is `protected` only by exception, and its TSDoc states the reason in a `@remarks` tag ([0018](decisions/0018-encapsulation-and-inheritance.md)).
+- A member is `protected` only by exception, and its TSDoc states the reason in a `@remarks` tag ([0033](decisions/0033-scene-component-lifecycle.md)).
 
 ```ts
 class Point2 {
@@ -471,7 +472,7 @@ Code that implements a mathematical formula, outside of tests, may name its loca
 
 - A boolean property or accessor is named with an adjective or a participle (`enabled`, `visible`), or with a verb phrase when a single word is insufficient (`allowOverflow`). The `is` prefix is never used.
 - A boolean variable is named with a single adjective when that adjective identifies the state unambiguously. Otherwise its name begins with the subject, continues with `Is`, `Was`, `Has`, or `Can`, and ends with the condition: `itemIsDisabled`, `itemWasRemoved`, `nodeHasChildren`.
-- A boolean variable that states whether a collection already holds an item is named with the subject followed by `AlreadyExists`: `itemAlreadyExists`.
+- A boolean variable that states whether a collection already holds an item is named with the subject followed by `AlreadyExists`: `itemAlreadyExists`. A boolean variable that states whether an item of the collection already holds a value that only one item may hold, such as a key or a position, is named with the value followed by `AlreadyTaken`: `keyAlreadyTaken`.
 - A method that answers a question is named with a verb: `equals()`, `contains()`, `intersects()`.
 
 ### Prepositions
@@ -507,7 +508,7 @@ Only the following comments are permitted:
 - The reason for a compiler directive or an `any`, as in `// @ts-expect-error TS2542: ArrayLike<number> is read-only.`
 - `// TODO: <description>`.
 - The reason why code is deliberately duplicated from another member, as in `// Inlined from methodA: the result reuses variableA.`
-- Group dividers ([Method order](#method-order)).
+- Group dividers ([Method order](#method-order)), which in an example also separate the parts of its top-level code.
 
 ### TSDoc
 
@@ -560,6 +561,7 @@ All declarations of one kind share a template, which fixes the verb and the stru
 | Submission                      | `Submits <noun phrase> to <target>.`                                                 | Submits the given tasks to this queue.                                      |
 | Release                         | `Destroys <noun phrase>.`                                                            | Destroys this queue and releases its resources.                             |
 | Update of derived state         | `Updates <target> from <source>.`                                                    | Updates the layout of this panel from its current settings.                 |
+| Callback                        | `Responds to <event>.`                                                               | Responds to the removal of this panel from the given window.                |
 | Assertion                       | `Asserts that <condition>.`                                                          | Asserts that the given numbers are equal within the tolerance.              |
 | Field, constant                 | `The <noun phrase>.`                                                                 | The fraction equal to zero.                                                 |
 | Parameter                       | `The <role>.` or `The <noun> to <verb>.`                                             | The addend. The task to append.                                             |
@@ -625,6 +627,38 @@ throw new RangeError(`ClassA.propertyA: expected a value in (0, 1), received ${v
 - A class has no setters ([0030](decisions/0030-code-style-reasons.md)). A property is assigned through a method whose name consists of `set` and the name of the property, and the method returns the instance: `instanceA.setPropertyA(value)`.
 - The public component fields of a value type are assigned directly. A derived value of a value type is assigned through a `set` method.
 
+## Paired methods
+
+A pair of methods that attach and detach an object, or that add and remove it, follows these rules:
+
+- Each method validates its arguments before it changes any state.
+- The detaching method reverts the changes of the attaching method in the reverse order.
+- A call that notifies the object follows every change of the attaching method and precedes every change of the detaching method ([0033](decisions/0033-scene-component-lifecycle.md)).
+
+```ts
+addEntryA(entryA: ClassA) {
+    // ...
+
+    setEntryAOwner(entryA, this);
+    this.#entries.add(entryA);
+
+    entryA.methodA(this);
+
+    return this;
+}
+
+removeEntryA(entryA: ClassA) {
+    // ...
+
+    entryA.methodB(this);
+
+    this.#entries.delete(entryA);
+    deleteEntryAOwner(entryA);
+
+    return this;
+}
+```
+
 ## Parameters
 
 - Boolean parameters are not used. Separate methods or an options property express the choice.
@@ -638,7 +672,7 @@ throw new RangeError(`ClassA.propertyA: expected a value in (0, 1), received ${v
 
 ## Tests
 
-Tests run on `node:test` and assert with `node:assert/strict`, supplemented by the tolerance-based assertion helpers of the shared test module.
+Tests run on `node:test` and assert with `node:assert/strict`, supplemented by the assertion helpers of the shared test module.
 
 The imports form four groups, separated by one blank line and arranged in this order. Within each group, the imports follow [Imports](#imports).
 
@@ -664,6 +698,7 @@ The content follows these rules:
 - Tests are deterministic: they use no unseeded randomness, do not depend on time, and share no mutable state.
 - Results of floating-point arithmetic are compared with the tolerance-based helpers and never with the equality method of the code under test.
 - Exact assertions such as `assert.equal` and `assert.deepEqual` are reserved for expected values that involve no arithmetic.
+- An array of class instances other than value types is compared with the identity-based helper and never with `assert.deepEqual`.
 
 ```ts
 import assert from 'node:assert/strict';

@@ -19,7 +19,7 @@ In Bevy, the term `Mesh` denotes the vertex data of a shape. In glTF, which mile
 
 ## Decision
 
-A component is an instance of a class that directly extends the abstract class `SceneComponent` of the module `scene`, as [0018](0018-encapsulation-and-inheritance.md) permits. `SceneComponent` exposes a read-only `node`, which is the node that holds the component or null when the component is not attached. This reference makes a component self-sufficient: a camera derives its view matrix from the world matrix of its own node.
+A component is an instance of a class that directly extends the abstract class `SceneComponent` of the module `scene`, as [0033](0033-scene-component-lifecycle.md) permits. `SceneComponent` exposes a read-only `node`, which is the node that holds the component or null when the component is not attached. This reference makes a component self-sufficient: a camera derives its view matrix from the world matrix of its own node.
 
 A node holds at most one component of each class, and a component is found by its exact class, which the node uses as the key of its storage. Passing the class rather than a string preserves the type of the result and prevents collisions between names, and it also keeps `scene` unaware of the concrete classes, which dedicated fields such as `node.camera` would not. Whatever requires several components of one class is expressed with child nodes, since a node without components is inexpensive.
 

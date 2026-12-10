@@ -11,7 +11,7 @@ It builds on the following decisions:
 
 - [0010](0010-module-boundaries-and-layers.md), on module boundaries: the `index.ts` of a module may export internals for other modules, and those are marked `@internal`.
 - [0017](0017-toolchain-and-examples.md), on the toolchain: `stripInternal` removes `@internal` declarations from the published declaration files.
-- [0018](0018-encapsulation-and-inheritance.md), on encapsulation: every field of a class that is not a math value type is `#private`, and compile-time modifiers are never relied on for protection.
+- [0033](0033-scene-component-lifecycle.md), on encapsulation: every field of a class that is not a math value type is `#private`, and compile-time modifiers are never relied on for protection.
 
 ## Decision
 

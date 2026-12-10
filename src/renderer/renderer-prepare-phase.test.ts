@@ -24,6 +24,8 @@ import { RendererPreparePhase } from './renderer-prepare-phase.ts';
 
 import type { RenderBatch, RenderFramePacket } from './types.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 interface FakeBuffer {
     size: number;
     usage: number;
@@ -326,7 +328,7 @@ describe('RendererPreparePhase', () => {
             const vertexBuffers = findBuffersWithUsage(buffers, BUFFER_USAGE.VERTEX);
 
             assert.equal(vertexBuffers.length, 2);
-            assert.deepEqual(batchRecords[0].vertexBuffers, vertexBuffers);
+            assertArrayIdentical(batchRecords[0].vertexBuffers, vertexBuffers);
             assert.deepEqual([...new Float32Array(vertexBuffers[0].contents)], [0, 0, 0, 1, 0, 0, 0, 1, 0]);
             assert.deepEqual([...new Float32Array(vertexBuffers[1].contents)], [0, 0, 1, 0, 0, 1, 0, 0, 1]);
         });
@@ -468,7 +470,7 @@ describe('RendererPreparePhase', () => {
 
             preparePhase.execute(framePacket);
 
-            assert.deepEqual(findLiveBuffersWithUsage(buffers, BUFFER_USAGE.INDEX), [indexBufferA]);
+            assertArrayIdentical(findLiveBuffersWithUsage(buffers, BUFFER_USAGE.INDEX), [indexBufferA]);
 
             geometry.setIndices(new Uint16Array([2, 1, 0, 0, 1, 2]));
 

@@ -1,6 +1,6 @@
 # 0015. Transform versions
 
-- Status: Accepted
+- Status: Superseded by 0035
 - Date: 2026-11-06
 
 ## Context

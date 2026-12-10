@@ -8,6 +8,8 @@ import { InputActionValueType } from './input-action-value-type.ts';
 
 import type { InputModifier } from './types.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 function createNumberModifier(): InputModifier<typeof InputActionValueType.NUMBER> {
     return { valueType: InputActionValueType.NUMBER, apply: (value) => value };
 }
@@ -178,7 +180,7 @@ describe('InputAction', () => {
 
             action.addTrigger(triggerA).addTrigger(triggerB);
 
-            assert.deepEqual([...action.triggers()], [triggerA, triggerB]);
+            assertArrayIdentical([...action.triggers()], [triggerA, triggerB]);
         });
 
         it('throws a TypeError for an object that has the shape of a trigger but no driver', () => {
@@ -222,7 +224,7 @@ describe('InputAction', () => {
             action.addTrigger(triggerA).addTrigger(triggerB).addTrigger(triggerC);
             action.removeTrigger(triggerB);
 
-            assert.deepEqual([...action.triggers()], [triggerA, triggerC]);
+            assertArrayIdentical([...action.triggers()], [triggerA, triggerC]);
         });
 
         it('accepts the trigger again once it is removed', () => {
@@ -231,7 +233,7 @@ describe('InputAction', () => {
 
             action.addTrigger(trigger).removeTrigger(trigger).addTrigger(trigger);
 
-            assert.deepEqual([...action.triggers()], [trigger]);
+            assertArrayIdentical([...action.triggers()], [trigger]);
         });
 
         it('throws for a trigger that the action does not hold', () => {

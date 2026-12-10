@@ -66,6 +66,24 @@ describe('Vector2', () => {
         });
     });
 
+    describe('zero()', () => {
+        it('sets every component to zero', () => {
+            const vector = new Vector2(1, -2);
+
+            vector.zero();
+
+            assert.deepEqual(vector.writeToArray([]), [0, 0]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector2(1, -2);
+
+            const result = vector.zero();
+
+            assert.equal(result, vector);
+        });
+    });
+
     describe('setFromArray()', () => {
         it('reads the components from the start of the array by default', () => {
             const vector = new Vector2(0, 0);
@@ -304,6 +322,56 @@ describe('Vector2', () => {
         });
     });
 
+    describe('clamp()', () => {
+        it('limits each component to its bounds', () => {
+            const vector = new Vector2(-3, 5);
+
+            vector.clamp(new Vector2(-1, -1), new Vector2(1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [-1, 1]);
+        });
+
+        it('leaves a component within its bounds unchanged', () => {
+            const vector = new Vector2(0.5, 5);
+
+            vector.clamp(new Vector2(-1, -1), new Vector2(1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [0.5, 1]);
+        });
+
+        it('uses the bounds of the same component', () => {
+            const vector = new Vector2(5, 5);
+
+            vector.clamp(new Vector2(0, 10), new Vector2(1, 20));
+
+            assert.deepEqual(vector.writeToArray([]), [1, 10]);
+        });
+
+        it('yields the upper bound for a lower bound greater than the upper bound', () => {
+            const vector = new Vector2(0, 0);
+
+            vector.clamp(new Vector2(2, 2), new Vector2(1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [1, 1]);
+        });
+
+        it('accepts infinite bounds', () => {
+            const vector = new Vector2(5, -5);
+
+            vector.clamp(new Vector2(-Infinity, -Infinity), new Vector2(Infinity, Infinity));
+
+            assert.deepEqual(vector.writeToArray([]), [5, -5]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector2(1, 2);
+
+            const result = vector.clamp(new Vector2(0, 0), new Vector2(1, 1));
+
+            assert.equal(result, vector);
+        });
+    });
+
     describe('dot()', () => {
         it('returns the sum of the component products', () => {
             const vector = new Vector2(1, 2);
@@ -507,6 +575,32 @@ describe('Vector2', () => {
             const vector = new Vector2(1, 2);
 
             const result = vector.lerp(new Vector2(3, 4), 0.5);
+
+            assert.equal(result, vector);
+        });
+    });
+
+    describe('damp()', () => {
+        it('moves halfway to the target over one half-life', () => {
+            const vector = new Vector2(0, 10);
+
+            vector.damp(new Vector2(10, 20), Math.LN2, 1);
+
+            assertArrayClose(vector.writeToArray([]), [5, 15]);
+        });
+
+        it('leaves the vector unchanged over a duration of zero', () => {
+            const vector = new Vector2(1, 2);
+
+            vector.damp(new Vector2(3, 4), 5, 0);
+
+            assert.deepEqual(vector.writeToArray([]), [1, 2]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector2(1, 2);
+
+            const result = vector.damp(new Vector2(3, 4), 5, 0.5);
 
             assert.equal(result, vector);
         });

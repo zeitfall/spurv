@@ -40,8 +40,25 @@ function inverseLerp(from: number, to: number, value: number) {
     return (value - from) / (to - from);
 }
 
+/**
+ * Computes the interpolation factor of exponential damping for the given rate and duration.
+ *
+ * @param rate - The rate of the damping, where an infinite rate yields one over any positive duration.
+ * @param deltaTime - The duration, for which zero yields zero at every rate.
+ *
+ * @remarks The rate is per second, and the duration is in seconds.
+ */
+function dampingFactor(rate: number, deltaTime: number) {
+    if (deltaTime === 0) {
+        return 0;
+    }
+
+    return 1 - Math.exp(-rate * deltaTime);
+}
+
 export {
     clamp,
     lerp,
     inverseLerp,
+    dampingFactor,
 };

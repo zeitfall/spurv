@@ -10,7 +10,7 @@ The renderer of milestone 3 copies the data of a frame from the scene into its o
 The answers build on these decisions:
 
 - [0004](0004-frame-phases.md), frame phases: the main world of the consumer is separate from the render world of the renderer, a frame passes through the phases extract, prepare, queue, and render, and the render world holds no references to user objects.
-- [0018](0018-encapsulation-and-inheritance.md), encapsulation: a class never returns an internal collection, because the read-only modifiers of TypeScript do not bind a consumer of the library.
+- [0033](0033-scene-component-lifecycle.md), encapsulation: a class never returns an internal collection, because the read-only modifiers of TypeScript do not bind a consumer of the library.
 - [0020](0020-gpu-layer-scope.md), GPU layer: `RenderDevice` gains a method for a kind of buffer when the library begins to use that kind.
 - [0022](0022-render-device-resources.md), device resources: a buffer reports the replacement of its WebGPU object through a version, and WebGPU rejects a write whose length is not a multiple of 4.
 - [0024](0024-geometry-and-vertex-data.md), geometry: the attributes are stored separately, an attribute and a geometry each have a version, several geometries may hold one attribute, and the renderer chooses the layout of its GPU buffers freely.
@@ -27,7 +27,7 @@ The answers build on these decisions:
 - The retained part persists between frames, and a record is updated when the version of its source changes.
 - The extract phase is the only phase that reads the scene, its nodes, and the camera.
 - The result of a phase is one object that persists between frames. The phase updates the object in place and returns it by reference, and the renderer passes it to the next phase, which only reads it. The result of the extract phase is the frame packet, and the result of the prepare phase is the frame resources.
-- Such a result is not an internal collection in the sense of 0018: it never leaves the renderer, so no consumer of the library can reach it.
+- Such a result is not an internal collection in the sense of 0033: it never leaves the renderer, so no consumer of the library can reach it.
 - The class of a phase carries the prefix `Renderer`, as a part of the renderer, and a type of the data that the phases pass to one another carries the prefix `Render`.
 
 ### Batches

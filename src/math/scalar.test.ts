@@ -5,6 +5,7 @@ import {
     clamp,
     lerp,
     inverseLerp,
+    dampingFactor,
 } from './scalar.ts';
 
 import { assertClose } from '../testing/index.ts';
@@ -69,5 +70,27 @@ describe('inverseLerp()', () => {
 
     it('returns zero for equal bounds', () => {
         assert.equal(inverseLerp(3, 3, 5), 0);
+    });
+});
+
+describe('dampingFactor()', () => {
+    it('yields zero over a duration of zero, also for an infinite rate', () => {
+        assert.equal(dampingFactor(5, 0), 0);
+        assert.equal(dampingFactor(Infinity, 0), 0);
+    });
+
+    it('yields one for an infinite rate over a positive duration', () => {
+        assert.equal(dampingFactor(Infinity, 0.25), 1);
+    });
+
+    it('yields one half over one half-life', () => {
+        assertClose(dampingFactor(Math.LN2, 1), 0.5);
+    });
+
+    it('leaves the same remainder whether a duration passes in one step or in two', () => {
+        const remainderOfWholeStep = 1 - dampingFactor(3, 0.5);
+        const remainderOfHalfStep = 1 - dampingFactor(3, 0.25);
+
+        assertClose(remainderOfHalfStep * remainderOfHalfStep, remainderOfWholeStep);
     });
 });

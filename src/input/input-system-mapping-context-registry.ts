@@ -13,6 +13,10 @@ class InputSystemMappingContextRegistry {
     }
 
     addMappingContext(priority: number, context: InputMappingContext) {
+        if (Number.isInteger(priority) === false) {
+            throw new RangeError(`InputSystemMappingContextRegistry.addMappingContext: expected an integer priority, received ${priority}.`);
+        }
+
         const contextAlreadyExists = this.#mappingContextEntries.some((entry) => entry.context === context);
 
         if (contextAlreadyExists) {

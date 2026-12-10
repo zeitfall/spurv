@@ -55,7 +55,7 @@ describe('RendererExtractPhase', () => {
             const camera = appendCamera(scene);
             const extractPhase = new RendererExtractPhase();
 
-            scene.update();
+            scene.update(0);
 
             const framePacketA = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
             const framePacketB = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
@@ -72,7 +72,7 @@ describe('RendererExtractPhase', () => {
             cameraNode.transform.position.set(4, 0, 0);
             cameraNode.addComponent(camera);
             scene.root.addChild(cameraNode);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -89,7 +89,7 @@ describe('RendererExtractPhase', () => {
             const camera = createCamera();
             const extractPhase = new RendererExtractPhase();
 
-            scene.update();
+            scene.update(0);
 
             assert.throws(() => extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO), Error);
         });
@@ -100,7 +100,7 @@ describe('RendererExtractPhase', () => {
             const extractPhase = new RendererExtractPhase();
 
             scene.root.addChild(new SceneNode());
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -119,7 +119,7 @@ describe('RendererExtractPhase', () => {
             scene.root.addChild(emptyNode);
             appendMesh(scene.root, geometry, material);
             appendMesh(emptyNode, geometry, material);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -138,7 +138,7 @@ describe('RendererExtractPhase', () => {
 
             parentNode.transform.position.set(1, 2, 3);
             childNode.transform.position.set(10, 20, 30);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -163,7 +163,7 @@ describe('RendererExtractPhase', () => {
             const meshNode = appendMesh(scene.root, new Geometry(), new NormalMaterial());
 
             meshNode.transform.position.set(0.1, 0, 0);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -185,7 +185,7 @@ describe('RendererExtractPhase', () => {
                 meshNode.transform.position.set(meshIndex + 1, 0, 0);
             }
 
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -204,7 +204,7 @@ describe('RendererExtractPhase', () => {
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -227,7 +227,7 @@ describe('RendererExtractPhase', () => {
             appendMesh(scene.root, geometryB, materialA);
             appendMesh(scene.root, geometryA, materialB);
             appendMesh(scene.root, geometryB, materialA);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -248,7 +248,7 @@ describe('RendererExtractPhase', () => {
             appendMesh(scene.root, new Geometry(), material);
             appendMesh(scene.root, new Geometry(), material);
             appendMesh(scene.root, new Geometry(), material);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -264,7 +264,7 @@ describe('RendererExtractPhase', () => {
 
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
-            scene.update();
+            scene.update(0);
 
             extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -283,7 +283,7 @@ describe('RendererExtractPhase', () => {
             const extractPhase = new RendererExtractPhase();
 
             appendMesh(scene.root, new Geometry(), new NormalMaterial());
-            scene.update();
+            scene.update(0);
 
             const batchA = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO).batches[0];
             const batchB = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO).batches[0];
@@ -302,12 +302,12 @@ describe('RendererExtractPhase', () => {
             const meshNodeA = appendMesh(scene.root, geometryA, material);
 
             appendMesh(scene.root, geometryB, material);
-            scene.update();
+            scene.update(0);
 
             extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
             scene.root.removeChild(meshNodeA);
-            scene.update();
+            scene.update(0);
 
             const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
@@ -330,7 +330,7 @@ describe('RendererExtractPhase', () => {
 
             meshNode.addComponent(mesh);
             scene.root.addChild(meshNode);
-            scene.update();
+            scene.update(0);
 
             extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
 
