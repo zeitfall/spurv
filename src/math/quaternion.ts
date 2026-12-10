@@ -1,5 +1,6 @@
-import { clamp } from './scalar.ts';
+import { clamp, dampingFactor } from './scalar.ts';
 
+import type { Vector2 } from './vector2.ts';
 import type { Vector3 } from './vector3.ts';
 
 /**
@@ -101,6 +102,29 @@ class Quaternion {
             sinHalfAngle * axis.y,
             sinHalfAngle * axis.z,
             cosHalfAngle,
+        );
+    }
+
+    /**
+     * Sets this quaternion to the rotation by the given yaw around the Y axis followed by the given pitch around the
+     * rotated X axis.
+     *
+     * @param yaw - The rotation angle around the Y axis.
+     * @param pitch - The rotation angle around the rotated X axis.
+     *
+     * @remarks The angles are in radians.
+     */
+    setFromYawPitch(yaw: number, pitch: number) {
+        const sinHalfYaw = Math.sin(yaw / 2);
+        const cosHalfYaw = Math.cos(yaw / 2);
+        const sinHalfPitch = Math.sin(pitch / 2);
+        const cosHalfPitch = Math.cos(pitch / 2);
+
+        return this.set(
+            cosHalfYaw * sinHalfPitch,
+            sinHalfYaw * cosHalfPitch,
+            -sinHalfYaw * sinHalfPitch,
+            cosHalfYaw * cosHalfPitch,
         );
     }
 
@@ -255,6 +279,20 @@ class Quaternion {
         );
     }
 
+    /**
+     * Sets this quaternion to the exponential damping of itself toward the given quaternion over the given
+     * duration.
+     *
+     * @param quaternion - The target quaternion.
+     * @param rate - The rate of the damping.
+     * @param deltaTime - The duration.
+     *
+     * @remarks The rate is per second, and the duration is in seconds.
+     */
+    damp(quaternion: Quaternion, rate: number, deltaTime: number) {
+        return this.slerp(quaternion, dampingFactor(rate, deltaTime));
+    }
+
     // Comparison -------------------------------------------------------------
 
     /**
@@ -285,6 +323,54 @@ class Quaternion {
     }
 
     // Conversion -------------------------------------------------------------
+
+    /**
+     * Computes the yaw around the Y axis and the pitch around the rotated X axis of this rotation into the X and Y
+     * components of the given vector.
+     *
+     * @param vector - The destination vector.
+     *
+     * @returns The given vector.
+     *
+     * @remarks The angles are in radians.
+     * @remarks Within a millionth of a radian of a vertical pitch, the yaw absorbs the roll.
+     */
+    computeYawPitchInto(vector: Vector2) {
+        const x = this.x;
+        const y = this.y;
+        const z = this.z;
+        const w = this.w;
+
+        const xx = x * x;
+        const xz = x * z;
+        const xw = x * w;
+
+        const yy = y * y;
+        const yz = y * z;
+        const yw = y * w;
+
+        const zz = z * z;
+
+        const m00 = 1 - 2 * (yy + zz);
+        const m02 = 2 * (xz + yw);
+        const m20 = 2 * (xz - yw);
+        const m22 = 1 - 2 * (xx + yy);
+
+        const sinPitch = 2 * (xw - yz);
+        const cosPitch = Math.sqrt(m02 * m02 + m22 * m22);
+
+        let yaw = 0;
+        const pitch = Math.atan2(sinPitch, cosPitch);
+
+        if (cosPitch < 1e-6) {
+            yaw = Math.atan2(-m20, m00);
+        }
+        else {
+            yaw = Math.atan2(m02, m22);
+        }
+
+        return vector.set(yaw, pitch);
+    }
 
     /**
      * Writes the components of this quaternion into the given array.

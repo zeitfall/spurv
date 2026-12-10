@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Vector2 } from './vector2.ts';
 import { Vector3 } from './vector3.ts';
 import { Quaternion } from './quaternion.ts';
 
 import { assertClose, assertArrayClose } from '../testing/index.ts';
 
+function createRotationAroundX(angle: number) {
+    return new Quaternion(Math.sin(angle / 2), 0, 0, Math.cos(angle / 2));
+}
+
 function createRotationAroundY(angle: number) {
     return new Quaternion(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
+}
+
+function createRotationAroundZ(angle: number) {
+    return new Quaternion(0, 0, Math.sin(angle / 2), Math.cos(angle / 2));
 }
 
 describe('Quaternion', () => {
@@ -176,6 +185,56 @@ describe('Quaternion', () => {
             const quaternion = new Quaternion();
 
             const result = quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 1);
+
+            assert.equal(result, quaternion);
+        });
+    });
+
+    describe('setFromYawPitch()', () => {
+        it('sets the rotation by a quarter turn of yaw and a quarter turn of pitch', () => {
+            const quaternion = new Quaternion();
+
+            quaternion.setFromYawPitch(Math.PI / 2, Math.PI / 2);
+
+            assertArrayClose(quaternion.writeToArray([]), [0.5, 0.5, -0.5, 0.5]);
+        });
+
+        it('sets the identity quaternion for angles of zero', () => {
+            const quaternion = new Quaternion(1, 2, 3, 4);
+
+            quaternion.setFromYawPitch(0, 0);
+
+            assertArrayClose(quaternion.writeToArray([]), [0, 0, 0, 1]);
+        });
+
+        it('turns the forward direction to the left by a positive yaw', () => {
+            const forward = new Vector3(0, 0, -1);
+
+            forward.rotate(new Quaternion().setFromYawPitch(Math.PI / 2, 0));
+
+            assertArrayClose(forward.writeToArray([]), [-1, 0, 0]);
+        });
+
+        it('turns the forward direction upward by a positive pitch', () => {
+            const forward = new Vector3(0, 0, -1);
+
+            forward.rotate(new Quaternion().setFromYawPitch(0, Math.PI / 2));
+
+            assertArrayClose(forward.writeToArray([]), [0, 1, 0]);
+        });
+
+        it('pitches around the X axis that the yaw has rotated', () => {
+            const forward = new Vector3(0, 0, -1);
+
+            forward.rotate(new Quaternion().setFromYawPitch(Math.PI / 2, Math.PI / 4));
+
+            assertArrayClose(forward.writeToArray([]), [-Math.SQRT1_2, Math.SQRT1_2, 0]);
+        });
+
+        it('returns this', () => {
+            const quaternion = new Quaternion();
+
+            const result = quaternion.setFromYawPitch(0.5, 0.25);
 
             assert.equal(result, quaternion);
         });
@@ -594,6 +653,32 @@ describe('Quaternion', () => {
         });
     });
 
+    describe('damp()', () => {
+        it('rotates halfway to the target over one half-life', () => {
+            const quaternion = new Quaternion();
+
+            quaternion.damp(createRotationAroundY(Math.PI / 2), Math.LN2, 1);
+
+            assertArrayClose(quaternion.writeToArray([]), createRotationAroundY(Math.PI / 4).writeToArray([]));
+        });
+
+        it('leaves the quaternion unchanged over a duration of zero', () => {
+            const quaternion = createRotationAroundY(0.5);
+
+            quaternion.damp(createRotationAroundY(2), 5, 0);
+
+            assertArrayClose(quaternion.writeToArray([]), createRotationAroundY(0.5).writeToArray([]));
+        });
+
+        it('returns this', () => {
+            const quaternion = new Quaternion();
+
+            const result = quaternion.damp(createRotationAroundY(1), 5, 0.5);
+
+            assert.equal(result, quaternion);
+        });
+    });
+
     describe('equals()', () => {
         it('returns true for identical components', () => {
             const quaternion = new Quaternion(1, -2, 3.5, 4);
@@ -660,6 +745,79 @@ describe('Quaternion', () => {
             const quaternion = new Quaternion(1, 2, 3, 4);
 
             assert.equal(quaternion.notEquals(new Quaternion(1, 2, 3, 4.75), 0.5), true);
+        });
+    });
+
+    describe('computeYawPitchInto()', () => {
+        it('computes the yaw and the pitch of a rotation without a roll', () => {
+            const angles = new Vector2();
+
+            createRotationAroundY(0.7).multiply(createRotationAroundX(-0.4)).computeYawPitchInto(angles);
+
+            assertArrayClose(angles.writeToArray([]), [0.7, -0.4]);
+        });
+
+        it('computes a yaw beyond a quarter turn', () => {
+            const angles = new Vector2();
+
+            createRotationAroundY(2.5).multiply(createRotationAroundX(0.3)).computeYawPitchInto(angles);
+
+            assertArrayClose(angles.writeToArray([]), [2.5, 0.3]);
+        });
+
+        it('discards the roll', () => {
+            const angles = new Vector2();
+            const quaternion = createRotationAroundY(0.3).multiply(createRotationAroundX(0.5));
+
+            quaternion.multiply(createRotationAroundZ(0.8)).computeYawPitchInto(angles);
+
+            assertArrayClose(angles.writeToArray([]), [0.3, 0.5]);
+        });
+
+        it('keeps the yaw at a vertical pitch', () => {
+            const anglesUpward = new Vector2();
+            const anglesDownward = new Vector2();
+            const quaternionUpward = createRotationAroundY(0.3).multiply(createRotationAroundX(Math.PI / 2));
+            const quaternionDownward = createRotationAroundY(0.3).multiply(createRotationAroundX(-Math.PI / 2));
+
+            quaternionUpward.computeYawPitchInto(anglesUpward);
+            quaternionDownward.computeYawPitchInto(anglesDownward);
+
+            assertArrayClose(anglesUpward.writeToArray([]), [0.3, Math.PI / 2]);
+            assertArrayClose(anglesDownward.writeToArray([]), [0.3, -Math.PI / 2]);
+        });
+
+        it('lets the yaw absorb the roll at a vertical pitch', () => {
+            const angles = new Vector2();
+            const quaternion = createRotationAroundY(0.3).multiply(createRotationAroundX(Math.PI / 2));
+
+            quaternion.multiply(createRotationAroundZ(0.2)).computeYawPitchInto(angles);
+
+            assertArrayClose(angles.writeToArray([]), [0.1, Math.PI / 2]);
+        });
+
+        it('computes zeros for the identity', () => {
+            const angles = new Vector2(1, 2);
+
+            new Quaternion().computeYawPitchInto(angles);
+
+            assert.deepEqual(angles.writeToArray([]), [0, 0]);
+        });
+
+        it('inverts setFromYawPitch', () => {
+            const angles = new Vector2();
+
+            new Quaternion().setFromYawPitch(-1.2, 1.1).computeYawPitchInto(angles);
+
+            assertArrayClose(angles.writeToArray([]), [-1.2, 1.1]);
+        });
+
+        it('returns the given vector', () => {
+            const angles = new Vector2();
+
+            const result = new Quaternion().computeYawPitchInto(angles);
+
+            assert.equal(result, angles);
         });
     });
 

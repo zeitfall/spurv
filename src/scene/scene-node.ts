@@ -2,6 +2,7 @@ import { Matrix4 } from '../math/index.ts';
 
 import { Transform } from './transform.ts';
 import { setSceneComponentNode, deleteSceneComponentNode } from './scene-component-nodes.ts';
+import { setSceneNodeDriver } from './scene-node-drivers.ts';
 import { hasSceneRoot } from './scene-roots.ts';
 
 import type { SceneComponent } from './scene-component.ts';
@@ -37,6 +38,10 @@ class SceneNode {
 
         this.#snapshotLocalMatrixVersion = -1;
         this.#snapshotParentWorldMatrixVersion = -1;
+
+        setSceneNodeDriver(this, {
+            update: (deltaTime) => this.#update(deltaTime),
+        });
     }
 
     /**
@@ -160,6 +165,8 @@ class SceneNode {
         setSceneComponentNode(component, this);
         this.#components.set(component.constructor, component);
 
+        component.attachedCallback(this);
+
         return this;
     }
 
@@ -177,8 +184,10 @@ class SceneNode {
             throw new RangeError('SceneNode.removeComponent: expected a component of this node, received a component that is not attached to it.');
         }
 
-        deleteSceneComponentNode(component);
+        component.detachedCallback(this);
+
         this.#components.delete(component.constructor);
+        deleteSceneComponentNode(component);
 
         return this;
     }
@@ -250,15 +259,34 @@ class SceneNode {
         return this.#worldMatrix.writeToArray(array, arrayOffset);
     }
 
-    /**
-     * Updates the world matrices of this node and all of its descendants.
-     */
-    updateSubtree() {
+    // Private ----------------------------------------------------------------
+
+    #update(deltaTime: number) {
+        this.#updateComponents(deltaTime);
+        this.#updateSubtree();
+    }
+
+    #updateComponents(deltaTime: number) {
+        for (const component of this.#components.values()) {
+            component.update(this, deltaTime);
+        }
+
+        for (const child of this.#children) {
+            child.#updateComponents(deltaTime);
+        }
+    }
+
+    #updateSubtree() {
         this.updateWorldMatrix();
         this.#updateDescendants();
     }
 
-    // Private ----------------------------------------------------------------
+    #updateDescendants() {
+        for (const child of this.#children) {
+            child.#updateWorldMatrixFromParent();
+            child.#updateDescendants();
+        }
+    }
 
     #updateWorldMatrixFromParent() {
         this.#transform.updateLocalMatrix();
@@ -282,13 +310,6 @@ class SceneNode {
             if (this.#parent !== null) {
                 this.#worldMatrix.premultiply(this.#parent.#worldMatrix);
             }
-        }
-    }
-
-    #updateDescendants() {
-        for (const child of this.#children) {
-            child.#updateWorldMatrixFromParent();
-            child.#updateDescendants();
         }
     }
 }

@@ -402,6 +402,15 @@ describe('InputSystem', () => {
             });
         });
 
+        it('rejects a priority that is not an integer', () => {
+            const system = new InputSystem();
+
+            assert.throws(() => system.addMappingContext(0.5, new InputMappingContext()), {
+                name: 'RangeError',
+                message: /^InputSystemMappingContextRegistry\.addMappingContext: /,
+            });
+        });
+
         it('accepts a context that was removed from this system', () => {
             const system = new InputSystem();
             const context = new InputMappingContext();

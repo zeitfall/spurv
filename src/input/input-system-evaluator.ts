@@ -359,7 +359,7 @@ class InputSystemEvaluator {
             const actionValue = actionEvaluation.value as InputActionValue<typeof InputActionValueType.VECTOR2>;
 
             if (mappingEvaluation === null) {
-                actionValue.set(0, 0);
+                actionValue.zero();
             }
             else {
                 actionValue.copy(mappingEvaluation.value as InputSourceValue<typeof InputActionValueType.VECTOR2>);
@@ -372,7 +372,7 @@ class InputSystemEvaluator {
             const actionValue = actionEvaluation.value as InputActionValue<typeof InputActionValueType.VECTOR3>;
 
             if (mappingEvaluation === null) {
-                actionValue.set(0, 0, 0);
+                actionValue.zero();
             }
             else {
                 actionValue.copy(mappingEvaluation.value as InputSourceValue<typeof InputActionValueType.VECTOR3>);

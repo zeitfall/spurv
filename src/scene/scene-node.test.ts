@@ -5,8 +5,9 @@ import { Matrix4 } from '../math/index.ts';
 
 import { SceneNode } from './scene-node.ts';
 import { SceneComponent } from './scene-component.ts';
+import { getSceneNodeDriver } from './scene-node-drivers.ts';
 
-import { assertArrayClose } from '../testing/index.ts';
+import { assertArrayClose, assertArrayIdentical } from '../testing/index.ts';
 
 class ComponentA extends SceneComponent {}
 
@@ -86,7 +87,7 @@ describe('SceneNode', () => {
             parent.addChild(child);
 
             assert.equal(child.parent, parent);
-            assert.deepEqual(readChildren(parent), [child]);
+            assertArrayIdentical(readChildren(parent), [child]);
         });
 
         it('appends the child after the existing children', () => {
@@ -97,7 +98,7 @@ describe('SceneNode', () => {
             parent.addChild(childA);
             parent.addChild(childB);
 
-            assert.deepEqual(readChildren(parent), [childA, childB]);
+            assertArrayIdentical(readChildren(parent), [childA, childB]);
         });
 
         it('detaches the child from its previous parent', () => {
@@ -110,7 +111,7 @@ describe('SceneNode', () => {
 
             assert.equal(child.parent, nextParent);
             assert.deepEqual(readChildren(previousParent), []);
-            assert.deepEqual(readChildren(nextParent), [child]);
+            assertArrayIdentical(readChildren(nextParent), [child]);
         });
 
         it('moves a child that is added again to the end without duplicating it', () => {
@@ -123,7 +124,7 @@ describe('SceneNode', () => {
             parent.addChild(childA);
 
             assert.equal(childA.parent, parent);
-            assert.deepEqual(readChildren(parent), [childB, childA]);
+            assertArrayIdentical(readChildren(parent), [childB, childA]);
         });
 
         it('returns the node', () => {
@@ -142,7 +143,7 @@ describe('SceneNode', () => {
             grandparent.addChild(child);
 
             assert.equal(child.parent, grandparent);
-            assert.deepEqual(readChildren(grandparent), [parent, child]);
+            assertArrayIdentical(readChildren(grandparent), [parent, child]);
             assert.deepEqual(readChildren(parent), []);
         });
 
@@ -203,7 +204,7 @@ describe('SceneNode', () => {
             parent.addChild(childC);
             parent.removeChild(childB);
 
-            assert.deepEqual(readChildren(parent), [childA, childC]);
+            assertArrayIdentical(readChildren(parent), [childA, childC]);
         });
 
         it('returns the node', () => {
@@ -430,7 +431,7 @@ describe('SceneNode', () => {
         });
     });
 
-    describe('updateSubtree()', () => {
+    describe('update()', () => {
         it('updates all descendants of the node', () => {
             const parent = new SceneNode();
             const child = new SceneNode();
@@ -441,7 +442,7 @@ describe('SceneNode', () => {
             parent.transform.position.set(1, 0, 0);
             child.transform.position.set(0, 2, 0);
             grandchild.transform.position.set(0, 0, 3);
-            parent.updateSubtree();
+            getSceneNodeDriver(parent).update(0);
 
             assertArrayClose(readWorldMatrix(child), createTranslation(1, 2, 0).writeToArray([]));
             assertArrayClose(readWorldMatrix(grandchild), createTranslation(1, 2, 3).writeToArray([]));
@@ -455,7 +456,7 @@ describe('SceneNode', () => {
             grandparent.addChild(parent);
             parent.addChild(child);
             grandparent.transform.position.set(0, 5, 0);
-            parent.updateSubtree();
+            getSceneNodeDriver(parent).update(0);
 
             assertArrayClose(readWorldMatrix(parent), createTranslation(0, 5, 0).writeToArray([]));
             assertArrayClose(readWorldMatrix(child), createTranslation(0, 5, 0).writeToArray([]));
@@ -469,7 +470,7 @@ describe('SceneNode', () => {
             parent.addChild(child);
             parent.addChild(sibling);
             parent.transform.position.set(1, 0, 0);
-            child.updateSubtree();
+            getSceneNodeDriver(child).update(0);
 
             assert.deepEqual(readWorldMatrix(sibling), new Matrix4().writeToArray([]));
         });
@@ -481,10 +482,10 @@ describe('SceneNode', () => {
 
             parent.addChild(childA);
             parent.addChild(childB);
-            parent.updateSubtree();
+            getSceneNodeDriver(parent).update(0);
             parent.transform.position.set(4, 0, 0);
             childA.updateWorldMatrix();
-            parent.updateSubtree();
+            getSceneNodeDriver(parent).update(0);
 
             assertArrayClose(readWorldMatrix(childB), createTranslation(4, 0, 0).writeToArray([]));
         });
@@ -494,11 +495,85 @@ describe('SceneNode', () => {
             const child = new SceneNode();
 
             parent.addChild(child);
-            parent.updateSubtree();
-            parent.updateSubtree();
+            getSceneNodeDriver(parent).update(0);
+            getSceneNodeDriver(parent).update(0);
 
             assert.equal(parent.worldMatrixVersion, 1);
             assert.equal(child.worldMatrixVersion, 1);
+        });
+
+        it('calls update of the components of every node of the subtree in preorder', (context) => {
+            const root = new SceneNode();
+            const childA = new SceneNode();
+            const grandchildA = new SceneNode();
+            const childB = new SceneNode();
+            const nodes = [root, childA, grandchildA, childB];
+            const updatedNodeIndices: number[] = [];
+
+            root.addChild(childA).addChild(childB);
+            childA.addChild(grandchildA);
+
+            for (const node of nodes) {
+                const component = new ComponentA();
+
+                context.mock.method(component, 'update', (componentNode: SceneNode) => {
+                    updatedNodeIndices.push(nodes.indexOf(componentNode));
+                });
+                node.addComponent(component);
+            }
+
+            getSceneNodeDriver(root).update(0);
+
+            assert.deepEqual(updatedNodeIndices, [0, 1, 2, 3]);
+        });
+
+        it('calls update of the components of a node in the order of their addition', (context) => {
+            const node = new SceneNode();
+            const componentA = new ComponentA();
+            const componentB = new ComponentB();
+            const updatedComponents: string[] = [];
+
+            context.mock.method(componentA, 'update', () => {
+                updatedComponents.push('A');
+            });
+            context.mock.method(componentB, 'update', () => {
+                updatedComponents.push('B');
+            });
+            node.addComponent(componentB).addComponent(componentA);
+
+            getSceneNodeDriver(node).update(0);
+
+            assert.deepEqual(updatedComponents, ['B', 'A']);
+        });
+
+        it('passes the node of each component and the given duration to update', (context) => {
+            const parent = new SceneNode();
+            const child = new SceneNode();
+            const component = new ComponentA();
+            const update = context.mock.method(component, 'update');
+
+            parent.addChild(child);
+            child.addComponent(component);
+
+            getSceneNodeDriver(parent).update(0.25);
+
+            assert.equal(update.mock.callCount(), 1);
+            assert.equal(update.mock.calls[0].arguments[0], child);
+            assert.equal(update.mock.calls[0].arguments[1], 0.25);
+        });
+
+        it('calls update of the components before it updates the world matrices', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+
+            context.mock.method(component, 'update', () => {
+                node.transform.position.set(1, 2, 3);
+            });
+            node.addComponent(component);
+
+            getSceneNodeDriver(node).update(0);
+
+            assertArrayClose(readWorldMatrix(node), createTranslation(1, 2, 3).writeToArray([]));
         });
     });
 
@@ -535,8 +610,8 @@ describe('SceneNode', () => {
 
             parent.addChild(child);
 
-            assert.deepEqual(readChildren(parent), [child]);
-            assert.deepEqual(readChildren(parent), [child]);
+            assertArrayIdentical(readChildren(parent), [child]);
+            assertArrayIdentical(readChildren(parent), [child]);
         });
 
         it('does not expose the internal array', () => {
@@ -643,6 +718,54 @@ describe('SceneNode', () => {
             assert.equal(component.node, nodeB);
             assert.equal(nodeB.getComponent(ComponentA), component);
         });
+
+        it('calls attachedCallback of the component with the node', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+            const attachedCallback = context.mock.method(component, 'attachedCallback');
+
+            node.addComponent(component);
+
+            assert.equal(attachedCallback.mock.callCount(), 1);
+            assert.equal(attachedCallback.mock.calls[0].arguments[0], node);
+        });
+
+        it('calls attachedCallback after the attachment', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+            let nodeDuringCallback: SceneNode | null = null;
+
+            context.mock.method(component, 'attachedCallback', () => {
+                nodeDuringCallback = component.node;
+            });
+            node.addComponent(component);
+
+            assert.equal(nodeDuringCallback, node);
+        });
+
+        it('leaves the component attached when attachedCallback throws', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+
+            context.mock.method(component, 'attachedCallback', () => {
+                throw new Error('attachedCallback');
+            });
+
+            assert.throws(() => node.addComponent(component), Error);
+            assert.equal(component.node, node);
+            assert.equal(node.getComponent(ComponentA), component);
+        });
+
+        it('does not call attachedCallback of a rejected component', (context) => {
+            const node = new SceneNode();
+            const componentRejected = new ComponentA();
+            const attachedCallback = context.mock.method(componentRejected, 'attachedCallback');
+
+            node.addComponent(new ComponentA());
+
+            assert.throws(() => node.addComponent(componentRejected), RangeError);
+            assert.equal(attachedCallback.mock.callCount(), 0);
+        });
     });
 
     describe('removeComponent()', () => {
@@ -708,6 +831,57 @@ describe('SceneNode', () => {
             assert.equal(componentA.node, nodeA);
             assert.equal(nodeA.getComponent(ComponentA), componentA);
             assert.equal(nodeB.getComponent(ComponentA), componentB);
+        });
+
+        it('calls detachedCallback of the component with the node', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+            const detachedCallback = context.mock.method(component, 'detachedCallback');
+
+            node.addComponent(component);
+            node.removeComponent(component);
+
+            assert.equal(detachedCallback.mock.callCount(), 1);
+            assert.equal(detachedCallback.mock.calls[0].arguments[0], node);
+        });
+
+        it('calls detachedCallback before the detachment', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+            let nodeDuringCallback: SceneNode | null = null;
+
+            context.mock.method(component, 'detachedCallback', () => {
+                nodeDuringCallback = component.node;
+            });
+            node.addComponent(component);
+            node.removeComponent(component);
+
+            assert.equal(nodeDuringCallback, node);
+        });
+
+        it('leaves the component attached when detachedCallback throws', (context) => {
+            const node = new SceneNode();
+            const component = new ComponentA();
+
+            context.mock.method(component, 'detachedCallback', () => {
+                throw new Error('detachedCallback');
+            });
+            node.addComponent(component);
+
+            assert.throws(() => node.removeComponent(component), Error);
+            assert.equal(component.node, node);
+            assert.equal(node.getComponent(ComponentA), component);
+        });
+
+        it('does not call detachedCallback of a rejected component', (context) => {
+            const node = new SceneNode();
+            const componentRejected = new ComponentA();
+            const detachedCallback = context.mock.method(componentRejected, 'detachedCallback');
+
+            node.addComponent(new ComponentA());
+
+            assert.throws(() => node.removeComponent(componentRejected), RangeError);
+            assert.equal(detachedCallback.mock.callCount(), 0);
         });
     });
 

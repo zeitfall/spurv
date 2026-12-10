@@ -305,7 +305,7 @@ class InputMouseDevice implements InputDevice {
             return vector.set(wheelX, wheelY);
         }
 
-        return vector.set(0, 0);
+        return vector.zero();
     }
 }
 

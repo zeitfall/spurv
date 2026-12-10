@@ -44,6 +44,10 @@ const CAMERA_MOVEMENT_SPEED = 4;
 
 const canvasElement = document.querySelector('canvas') as HTMLCanvasElement;
 
+const inputSystem = new InputSystem()
+    .addDevice(new InputKeyboardDevice(window))
+    .addDevice(new InputMouseDevice(canvasElement));
+
 const cubePositionAttribute = new VertexAttribute([
     0.5, 0.5, 0.5,
     0.5, -0.5, 0.5,
@@ -125,6 +129,7 @@ const cubeGeometry = new Geometry()
 const cubeMaterial = new NormalMaterial();
 
 const cubeNode = new SceneNode();
+
 cubeNode.addComponent(new Mesh(cubeGeometry, cubeMaterial));
 
 const camera = new Camera(new PerspectiveProjection(
@@ -133,26 +138,14 @@ const camera = new Camera(new PerspectiveProjection(
     CAMERA_FAR_DISTANCE,
 ));
 
-const cameraMovementValue = new Vector3();
-const cameraLookValue = new Vector2();
-const cameraYawRotation = new Quaternion();
-const cameraPitchRotation = new Quaternion();
-const cameraNode = new SceneNode();
-
-let cameraYaw = 0;
-let cameraPitch = 0;
-
-cameraNode.addComponent(camera);
-cameraNode.transform.position.set(0, 0, 4);
-
-const scene = new Scene();
-scene.root.addChild(cameraNode).addChild(cubeNode);
-
-const inputSystem = new InputSystem()
-    .addDevice(new InputKeyboardDevice(window))
-    .addDevice(new InputMouseDevice(canvasElement));
-
 const cameraDragAction = new InputAction(InputActionValueType.BOOLEAN);
+
+const cameraDragSource = new InputControlSource({
+    deviceType: InputDeviceType.MOUSE,
+    control: InputMouseDeviceControl.LEFT_BUTTON,
+});
+
+const cameraDragMapping = new InputMapping(cameraDragAction, cameraDragSource);
 
 const cameraMovementAction = new InputAction(InputActionValueType.VECTOR3)
     .addModifier(new InputVector3ScaleModifier(
@@ -163,64 +156,90 @@ const cameraMovementAction = new InputAction(InputActionValueType.VECTOR3)
 
 const cameraMovementActionState = inputSystem.getActionState(cameraMovementAction);
 
+const cameraMovementSource = new InputAxis3DSource({
+    left: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_A },
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_LEFT },
+    ],
+    right: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_D },
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_RIGHT },
+    ],
+    up: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SPACE },
+    ],
+    down: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SHIFT_LEFT },
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SHIFT_RIGHT },
+    ],
+    backward: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_S },
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_DOWN },
+    ],
+    forward: [
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_W },
+        { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_UP },
+    ],
+});
+
+const cameraMovementMapping = new InputMapping(cameraMovementAction, cameraMovementSource);
+
 const cameraLookAction = new InputAction(InputActionValueType.VECTOR2);
 const cameraLookActionState = inputSystem.getActionState(cameraLookAction);
 
-const cameraInputMappingContext = new InputMappingContext()
-    .addMapping(
-        new InputMapping(cameraDragAction, new InputControlSource({
-            deviceType: InputDeviceType.MOUSE,
-            control: InputMouseDeviceControl.LEFT_BUTTON,
-        })),
-    )
-    .addMapping(
-        new InputMapping(cameraMovementAction, new InputAxis3DSource({
-            left: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_A },
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_LEFT },
-            ],
-            right: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_D },
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_RIGHT },
-            ],
-            up: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SPACE },
-            ],
-            down: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SHIFT_LEFT },
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.SHIFT_RIGHT },
-            ],
-            backward: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_S },
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_DOWN },
-            ],
-            forward: [
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.KEY_W },
-                { deviceType: InputDeviceType.KEYBOARD, control: InputKeyboardDeviceKey.ARROW_UP },
-            ],
-        })),
-    )
-    .addMapping(
-        new InputMapping(cameraLookAction, new InputControlSource({
-            deviceType: InputDeviceType.MOUSE,
-            control: InputMouseDeviceControl.DELTA,
-        }))
-            .addModifier(new InputVector2ScaleModifier(-CAMERA_LOOK_ANGLE_PER_PIXEL, CAMERA_LOOK_ANGLE_PER_PIXEL))
-            .addTrigger(new InputChordTrigger(cameraDragAction)),
-    );
+const cameraLookSource = new InputControlSource({
+    deviceType: InputDeviceType.MOUSE,
+    control: InputMouseDeviceControl.DELTA,
+});
 
-inputSystem.addMappingContext(0, cameraInputMappingContext);
+const cameraLookMapping = new InputMapping(cameraLookAction, cameraLookSource)
+    .addModifier(new InputVector2ScaleModifier(-CAMERA_LOOK_ANGLE_PER_PIXEL, CAMERA_LOOK_ANGLE_PER_PIXEL))
+    .addTrigger(new InputChordTrigger(cameraDragAction));
+
+const cameraMappingContext = new InputMappingContext()
+    .addMapping(cameraDragMapping)
+    .addMapping(cameraMovementMapping)
+    .addMapping(cameraLookMapping);
+
+inputSystem.addMappingContext(0, cameraMappingContext);
+
+const cameraMovementValue = new Vector3();
+const cameraLookValue = new Vector2();
+const cameraYawRotation = new Quaternion();
+const cameraPitchRotation = new Quaternion();
+
+let cameraYaw = 0;
+let cameraPitch = 0;
+
+const cameraNode = new SceneNode().addComponent(camera);
+
+cameraNode.transform.position.set(0, 0, 4);
+
+const scene = new Scene();
+
+scene.root.addChild(cameraNode).addChild(cubeNode);
 
 const renderer = await Renderer.create(canvasElement);
 
 const canvasResizeObserver = new ResizeObserver((entries) => {
-    const { devicePixelContentBoxSize } = entries[0];
-    const { inlineSize, blockSize } = devicePixelContentBoxSize[0];
-
     const maxCanvasSizePerDimension = renderer.maxCanvasSizePerDimension;
 
-    canvasElement.width = clamp(inlineSize, 1, maxCanvasSizePerDimension);
-    canvasElement.height = clamp(blockSize, 1, maxCanvasSizePerDimension);
+    const { contentBoxSize, devicePixelContentBoxSize } = entries[0];
+
+    let canvasWidth;
+    let canvasHeight;
+
+    if (devicePixelContentBoxSize) {
+        canvasWidth = devicePixelContentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelContentBoxSize[0].blockSize;
+    }
+    else {
+        canvasWidth = devicePixelRatio * contentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelRatio * contentBoxSize[0].blockSize;
+    }
+
+    canvasElement.width = clamp(canvasWidth, 1, maxCanvasSizePerDimension);
+    canvasElement.height = clamp(canvasHeight, 1, maxCanvasSizePerDimension);
 });
 
 canvasResizeObserver.observe(canvasElement);
@@ -241,7 +260,7 @@ function renderFrame(elapsedTime: number) {
     cameraMovementActionState.copyValueTo(cameraMovementValue).scale(deltaTime);
     moveCamera(cameraMovementValue);
 
-    scene.update();
+    scene.update(elapsedTime / 1000);
 
     renderer.render(scene, camera);
 

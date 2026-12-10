@@ -8,6 +8,7 @@ export {
     clamp,
     lerp,
     inverseLerp,
+    dampingFactor,
 } from './math/index.ts';
 
 export {
@@ -64,6 +65,14 @@ export {
     Projection,
     PerspectiveProjection,
 } from './cameras/index.ts';
+
+export {
+    Controller,
+    ControllerBehavior,
+    ArmControllerBehavior,
+    FlyControllerBehavior,
+    LookControllerBehavior,
+} from './controllers/index.ts';
 
 export {
     Geometry,

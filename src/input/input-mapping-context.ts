@@ -59,8 +59,8 @@ class InputMappingContext {
             throw new RangeError('InputMappingContext.removeMapping: expected a mapping of this context, received a mapping that this context does not hold.');
         }
 
-        deleteInputMappingContext(mapping);
         this.#mappings.delete(mapping);
+        deleteInputMappingContext(mapping);
 
         return this;
     }

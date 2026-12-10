@@ -1,4 +1,8 @@
-import { lerp } from './scalar.ts';
+import {
+    clamp,
+    lerp,
+    dampingFactor,
+} from './scalar.ts';
 
 /**
  * A vector in two-dimensional space.
@@ -45,6 +49,13 @@ class Vector2 {
         this.y = y;
 
         return this;
+    }
+
+    /**
+     * Sets this vector to the zero vector.
+     */
+    zero() {
+        return this.set(0, 0);
     }
 
     /**
@@ -120,6 +131,21 @@ class Vector2 {
         return this.scale(-1);
     }
 
+    /**
+     * Sets this vector to the component-wise clamp of itself between the given bounds.
+     *
+     * @param min - The lower bounds.
+     * @param max - The upper bounds.
+     *
+     * @remarks A lower bound greater than the upper bound yields the upper bound.
+     */
+    clamp(min: Vector2, max: Vector2) {
+        return this.set(
+            clamp(this.x, min.x, max.x),
+            clamp(this.y, min.y, max.y),
+        );
+    }
+
     // Geometry ---------------------------------------------------------------
 
     /**
@@ -180,6 +206,19 @@ class Vector2 {
      */
     lerp(vector: Vector2, factor: number) {
         return this.set(lerp(this.x, vector.x, factor), lerp(this.y, vector.y, factor));
+    }
+
+    /**
+     * Sets this vector to the exponential damping of itself toward the given vector over the given duration.
+     *
+     * @param vector - The target vector.
+     * @param rate - The rate of the damping.
+     * @param deltaTime - The duration.
+     *
+     * @remarks The rate is per second, and the duration is in seconds.
+     */
+    damp(vector: Vector2, rate: number, deltaTime: number) {
+        return this.lerp(vector, dampingFactor(rate, deltaTime));
     }
 
     // Comparison -------------------------------------------------------------

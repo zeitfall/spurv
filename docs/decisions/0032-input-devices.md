@@ -12,7 +12,7 @@ The answers build on these decisions:
 - [0005](0005-math-conventions.md), math conventions: world space is right-handed and Y-up.
 - [0010](0010-module-boundaries-and-layers.md), layers: every module except `gpu` and `renderer` is testable in Node.
 - [0014](0014-scene-and-scene-nodes.md), scene nodes: a class of the library named after a global interface of the DOM shadows that interface, and JavaScript gains nothing from flat data-oriented storage.
-- [0018](0018-encapsulation-and-inheritance.md), encapsulation: the TypeScript modifiers `private` and `readonly` are never relied on for protection, because plain JavaScript consumers bypass them.
+- [0033](0033-scene-component-lifecycle.md), encapsulation: the TypeScript modifiers `private` and `readonly` are never relied on for protection, because plain JavaScript consumers bypass them.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is a frozen enum object, and both a value of the object and its string are accepted where its type is expected.
 - [0031](0031-input-system.md), input system: the system applies one queue of records in its `update`, a source refers to a control through an object of the properties `deviceType` and `control`, and a control that is pressed and released between two frames is held for one frame.
 

@@ -32,7 +32,7 @@ function addKeyboardStub(deviceRegistry: InputSystemDeviceRegistry) {
         acceptRecord: () => true,
         getValue: (key) => values.get(key) ?? 0,
         getValueMagnitude: (key) => values.get(key) ?? 0,
-        copyValueTo: (_key, vector) => vector.set(0, 0),
+        copyValueTo: (_key, vector) => vector.zero(),
     });
 
     deviceRegistry.addDevice(device);

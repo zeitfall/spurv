@@ -160,7 +160,7 @@ class InputKeyboardDevice implements InputDevice {
     }
 
     #copyValueTo(_key: InputKeyboardDeviceKey, vector: Vector2) {
-        return vector.set(0, 0);
+        return vector.zero();
     }
 }
 

@@ -9,6 +9,8 @@ import { InputMapping } from './input-mapping.ts';
 import { InputAction } from './input-action.ts';
 import { InputActionValueType } from './input-action-value-type.ts';
 
+import { assertArrayIdentical } from '../testing/index.ts';
+
 function createMapping() {
     const action = new InputAction(InputActionValueType.BOOLEAN);
 
@@ -27,7 +29,7 @@ describe('InputMappingContext', () => {
             const result = context.addMapping(mapping);
 
             assert.equal(result, context);
-            assert.deepEqual([...context.mappings()], [mapping]);
+            assertArrayIdentical([...context.mappings()], [mapping]);
         });
 
         it('rejects a mapping that this context already holds and keeps one entry', () => {
@@ -40,7 +42,7 @@ describe('InputMappingContext', () => {
                 name: 'RangeError',
                 message: /^InputMappingContext\.addMapping: /,
             });
-            assert.deepEqual([...context.mappings()], [mapping]);
+            assertArrayIdentical([...context.mappings()], [mapping]);
         });
 
         it('rejects a mapping that another context holds and leaves it there', () => {
@@ -54,7 +56,7 @@ describe('InputMappingContext', () => {
                 name: 'RangeError',
                 message: /^InputMappingContext\.addMapping: /,
             });
-            assert.deepEqual([...contextA.mappings()], [mapping]);
+            assertArrayIdentical([...contextA.mappings()], [mapping]);
             assert.deepEqual([...contextB.mappings()], []);
         });
 
@@ -68,7 +70,7 @@ describe('InputMappingContext', () => {
             contextB.addMapping(mapping);
 
             assert.deepEqual([...contextA.mappings()], []);
-            assert.deepEqual([...contextB.mappings()], [mapping]);
+            assertArrayIdentical([...contextB.mappings()], [mapping]);
         });
 
         it('accepts two mappings of one action', () => {
@@ -87,7 +89,7 @@ describe('InputMappingContext', () => {
 
             context.addMapping(mappingA).addMapping(mappingB);
 
-            assert.deepEqual([...context.mappings()], [mappingA, mappingB]);
+            assertArrayIdentical([...context.mappings()], [mappingA, mappingB]);
         });
     });
 
@@ -124,7 +126,7 @@ describe('InputMappingContext', () => {
                 name: 'RangeError',
                 message: /^InputMappingContext\.removeMapping: /,
             });
-            assert.deepEqual([...contextA.mappings()], [mapping]);
+            assertArrayIdentical([...contextA.mappings()], [mapping]);
         });
 
         it('rejects a mapping that this context already removed', () => {

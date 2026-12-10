@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { Vector3 } from './vector3.ts';
+import { Quaternion } from './quaternion.ts';
 
 import { assertClose, assertArrayClose } from '../testing/index.ts';
 
@@ -61,6 +62,24 @@ describe('Vector3', () => {
             const vector = new Vector3(1, 2, 3);
 
             const result = vector.set(4, 5, 6);
+
+            assert.equal(result, vector);
+        });
+    });
+
+    describe('zero()', () => {
+        it('sets every component to zero', () => {
+            const vector = new Vector3(1, -2, 3);
+
+            vector.zero();
+
+            assert.deepEqual(vector.writeToArray([]), [0, 0, 0]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector3(1, -2, 3);
+
+            const result = vector.zero();
 
             assert.equal(result, vector);
         });
@@ -304,6 +323,56 @@ describe('Vector3', () => {
         });
     });
 
+    describe('clamp()', () => {
+        it('limits each component to its bounds', () => {
+            const vector = new Vector3(-3, 0, 5);
+
+            vector.clamp(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [-1, 0, 1]);
+        });
+
+        it('leaves a component within its bounds unchanged', () => {
+            const vector = new Vector3(0.5, -0.5, 5);
+
+            vector.clamp(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [0.5, -0.5, 1]);
+        });
+
+        it('uses the bounds of the same component', () => {
+            const vector = new Vector3(5, 5, 5);
+
+            vector.clamp(new Vector3(0, 10, 20), new Vector3(1, 20, 30));
+
+            assert.deepEqual(vector.writeToArray([]), [1, 10, 20]);
+        });
+
+        it('yields the upper bound for a lower bound greater than the upper bound', () => {
+            const vector = new Vector3(0, 0, 0);
+
+            vector.clamp(new Vector3(2, 2, 2), new Vector3(1, 1, 1));
+
+            assert.deepEqual(vector.writeToArray([]), [1, 1, 1]);
+        });
+
+        it('accepts infinite bounds', () => {
+            const vector = new Vector3(5, -5, 0);
+
+            vector.clamp(new Vector3(-Infinity, -Infinity, -Infinity), new Vector3(Infinity, Infinity, Infinity));
+
+            assert.deepEqual(vector.writeToArray([]), [5, -5, 0]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector3(1, 2, 3);
+
+            const result = vector.clamp(new Vector3(0, 0, 0), new Vector3(1, 1, 1));
+
+            assert.equal(result, vector);
+        });
+    });
+
     describe('dot()', () => {
         it('returns the sum of the component products', () => {
             const vector = new Vector3(1, 2, 3);
@@ -470,6 +539,56 @@ describe('Vector3', () => {
         });
     });
 
+    describe('rotate()', () => {
+        it('rotates counterclockwise about the Z axis by a positive angle', () => {
+            const vector = new Vector3(1, 0, 0);
+
+            vector.rotate(new Quaternion(0, 0, Math.SQRT1_2, Math.SQRT1_2));
+
+            assertArrayClose(vector.writeToArray([]), [0, 1, 0]);
+        });
+
+        it('turns the forward direction upward about the X axis by a positive angle', () => {
+            const vector = new Vector3(0, 0, -1);
+
+            vector.rotate(new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2));
+
+            assertArrayClose(vector.writeToArray([]), [0, 1, 0]);
+        });
+
+        it('permutes the axes cyclically by a third of a turn about the diagonal', () => {
+            const vector = new Vector3(1, 2, 3);
+
+            vector.rotate(new Quaternion(0.5, 0.5, 0.5, 0.5));
+
+            assertArrayClose(vector.writeToArray([]), [3, 1, 2]);
+        });
+
+        it('leaves the vector unchanged for the identity', () => {
+            const vector = new Vector3(1, -2, 3);
+
+            vector.rotate(new Quaternion());
+
+            assert.deepEqual(vector.writeToArray([]), [1, -2, 3]);
+        });
+
+        it('leaves the quaternion unchanged', () => {
+            const quaternion = new Quaternion(0.5, 0.5, 0.5, 0.5);
+
+            new Vector3(1, 2, 3).rotate(quaternion);
+
+            assert.deepEqual(quaternion.writeToArray([]), [0.5, 0.5, 0.5, 0.5]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector3(1, 2, 3);
+
+            const result = vector.rotate(new Quaternion());
+
+            assert.equal(result, vector);
+        });
+    });
+
     describe('lerp()', () => {
         it('interpolates linearly between the vectors', () => {
             const vector = new Vector3(0, 10, -4);
@@ -507,6 +626,32 @@ describe('Vector3', () => {
             const vector = new Vector3(1, 2, 3);
 
             const result = vector.lerp(new Vector3(4, 5, 6), 0.5);
+
+            assert.equal(result, vector);
+        });
+    });
+
+    describe('damp()', () => {
+        it('moves halfway to the target over one half-life', () => {
+            const vector = new Vector3(0, 10, -4);
+
+            vector.damp(new Vector3(10, 20, 4), Math.LN2, 1);
+
+            assertArrayClose(vector.writeToArray([]), [5, 15, 0]);
+        });
+
+        it('leaves the vector unchanged over a duration of zero', () => {
+            const vector = new Vector3(1, 2, 3);
+
+            vector.damp(new Vector3(4, 5, 6), 5, 0);
+
+            assert.deepEqual(vector.writeToArray([]), [1, 2, 3]);
+        });
+
+        it('returns this', () => {
+            const vector = new Vector3(1, 2, 3);
+
+            const result = vector.damp(new Vector3(4, 5, 6), 5, 0.5);
 
             assert.equal(result, vector);
         });
