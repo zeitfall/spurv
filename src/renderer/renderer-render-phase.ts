@@ -78,9 +78,7 @@ class RendererRenderPhase {
         let boundRenderPipeline: GPURenderPipeline | null = null;
         let boundIndexBuffer: GPUBuffer | null = null;
 
-        const drawCount = frameDrawList.drawCount;
-
-        for (let drawIndex = 0; drawIndex < drawCount; drawIndex++) {
+        for (let drawIndex = 0; drawIndex < frameDrawList.drawCount; drawIndex++) {
             const meshIndex = frameDrawList.drawIndexToMeshIndex[drawIndex];
             const batchIndex = frameDrawList.drawIndexToBatchIndex[drawIndex];
             const batchRecord = frameResources.batchRecords[batchIndex];
