@@ -42,6 +42,7 @@ class RenderDevice {
 
     #gpuDevice: GPUDevice;
     #gpuPreferredCanvasFormat: GPUTextureFormat;
+    #gpuPreferredCanvasViewFormat: GPUTextureFormat;
 
     #eventTarget: EventTarget;
 
@@ -56,6 +57,7 @@ class RenderDevice {
     constructor(gpuDevice: GPUDevice, gpuPreferredCanvasFormat: GPUTextureFormat) {
         this.#gpuDevice = gpuDevice;
         this.#gpuPreferredCanvasFormat = gpuPreferredCanvasFormat;
+        this.#gpuPreferredCanvasViewFormat = getCanvasViewFormat(gpuPreferredCanvasFormat);
 
         this.#eventTarget = new EventTarget();
 
@@ -77,6 +79,16 @@ class RenderDevice {
      */
     get preferredCanvasFormat() {
         return this.#gpuPreferredCanvasFormat;
+    }
+
+    /**
+     * The format of a view through which a pass writes to a canvas of the preferred format.
+     *
+     * @remarks The format is the `-srgb` variant of the preferred canvas format, so the GPU encodes every
+     * written value with the sRGB transfer function.
+     */
+    get preferredCanvasViewFormat() {
+        return this.#gpuPreferredCanvasViewFormat;
     }
 
     /**
@@ -145,6 +157,7 @@ class RenderDevice {
      * @throws Error if the given canvas provides no WebGPU context.
      *
      * @remarks A configuration without a format uses the preferred canvas format.
+     * @remarks A configuration without view formats permits views in the `-srgb` variant of its format.
      */
     createCanvasContext(
         canvasElement: HTMLCanvasElement,
@@ -156,8 +169,12 @@ class RenderDevice {
             throw new Error('RenderDevice.createCanvasContext: expected a canvas that provides a WebGPU context, received a canvas that does not.');
         }
 
+        const canvasFormat = canvasConfiguration.format ?? this.#gpuPreferredCanvasFormat;
+        const canvasViewFormat = getCanvasViewFormat(canvasFormat);
+
         canvasContext.configure({
-            format: this.#gpuPreferredCanvasFormat,
+            format: canvasFormat,
+            viewFormats: [canvasViewFormat],
             ...canvasConfiguration,
             device: this.#gpuDevice,
         });
@@ -256,6 +273,25 @@ class RenderDevice {
     }
 
     // Textures ---------------------------------------------------------------
+
+    /**
+     * Creates a color target texture with the given width, height, and format.
+     *
+     * @param width - The width of the texture.
+     * @param height - The height of the texture.
+     * @param format - The format of the texture.
+     *
+     * @remarks The width and the height are in texels.
+     * @remarks A render pass writes to the texture as a color attachment, and a shader reads from it through a
+     * texture binding.
+     */
+    createColorTargetTexture(width: number, height: number, format: GPUTextureFormat) {
+        return RenderDeviceTexture.create(this.#gpuDevice, {
+            size: [width, height],
+            format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+    }
 
     /**
      * Creates a depth texture with the given width and height.
@@ -402,6 +438,19 @@ class RenderDevice {
 
             this.#eventTarget.dispatchEvent(compilationErrorEvent);
         }
+    }
+}
+
+function getCanvasViewFormat(format: GPUTextureFormat) {
+    switch (format) {
+        case 'bgra8unorm':
+            return 'bgra8unorm-srgb';
+
+        case 'rgba8unorm':
+            return 'rgba8unorm-srgb';
+
+        default:
+            return format;
     }
 }
 

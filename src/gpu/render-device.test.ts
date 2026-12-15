@@ -227,6 +227,27 @@ describe('RenderDevice', () => {
         });
     });
 
+    describe('preferredCanvasViewFormat', () => {
+        it('returns the -srgb variant of an rgba8unorm preferred format', () => {
+            const { device } = createFakeDevice();
+
+            assert.equal(device.preferredCanvasViewFormat, 'rgba8unorm-srgb');
+        });
+
+        it('returns the -srgb variant of a bgra8unorm preferred format', () => {
+            const { gpuDevice } = createFakeDevice();
+            const device = new RenderDevice(gpuDevice, 'bgra8unorm');
+
+            assert.equal(device.preferredCanvasViewFormat, 'bgra8unorm-srgb');
+        });
+
+        it('throws on assignment', () => {
+            const { device } = createFakeDevice();
+
+            assert.throws(() => Object.assign(device, { preferredCanvasViewFormat: 'bgra8unorm-srgb' }), TypeError);
+        });
+    });
+
     describe('state', () => {
         it('is active after the creation', () => {
             const { device } = createFakeDevice();
@@ -382,7 +403,9 @@ describe('RenderDevice', () => {
             const result = device.createCanvasContext(createFakeCanvas(context));
 
             assert.equal(result, context);
-            assert.deepEqual(configurations, [{ format: PREFERRED_CANVAS_FORMAT, device: gpuDevice }]);
+            assert.deepEqual(configurations, [
+                { format: PREFERRED_CANVAS_FORMAT, viewFormats: ['rgba8unorm-srgb'], device: gpuDevice },
+            ]);
         });
 
         it('keeps the preferred format for a configuration without a format', () => {
@@ -397,7 +420,12 @@ describe('RenderDevice', () => {
             device.createCanvasContext(createFakeCanvas(context), { alphaMode: 'premultiplied' });
 
             assert.deepEqual(configurations, [
-                { format: PREFERRED_CANVAS_FORMAT, alphaMode: 'premultiplied', device: gpuDevice },
+                {
+                    format: PREFERRED_CANVAS_FORMAT,
+                    viewFormats: ['rgba8unorm-srgb'],
+                    alphaMode: 'premultiplied',
+                    device: gpuDevice,
+                },
             ]);
         });
 
@@ -413,7 +441,44 @@ describe('RenderDevice', () => {
             device.createCanvasContext(createFakeCanvas(context), { format: 'bgra8unorm', alphaMode: 'premultiplied' });
 
             assert.deepEqual(configurations, [
-                { format: 'bgra8unorm', alphaMode: 'premultiplied', device: gpuDevice },
+                {
+                    format: 'bgra8unorm',
+                    viewFormats: ['bgra8unorm-srgb'],
+                    alphaMode: 'premultiplied',
+                    device: gpuDevice,
+                },
+            ]);
+        });
+
+        it('permits the given format itself as the view format of a format without an -srgb variant', () => {
+            const { gpuDevice, device } = createFakeDevice();
+            const configurations: unknown[] = [];
+            const context = {
+                configure: (configuration: unknown) => {
+                    configurations.push(configuration);
+                },
+            };
+
+            device.createCanvasContext(createFakeCanvas(context), { format: 'rgba16float' });
+
+            assert.deepEqual(configurations, [
+                { format: 'rgba16float', viewFormats: ['rgba16float'], device: gpuDevice },
+            ]);
+        });
+
+        it('configures the context with the given view formats in place of the default ones', () => {
+            const { gpuDevice, device } = createFakeDevice();
+            const configurations: unknown[] = [];
+            const context = {
+                configure: (configuration: unknown) => {
+                    configurations.push(configuration);
+                },
+            };
+
+            device.createCanvasContext(createFakeCanvas(context), { viewFormats: [] });
+
+            assert.deepEqual(configurations, [
+                { format: PREFERRED_CANVAS_FORMAT, viewFormats: [], device: gpuDevice },
             ]);
         });
 
@@ -520,6 +585,18 @@ describe('RenderDevice', () => {
 
             assert.equal(result.raw, call.result);
             assert.deepEqual(call.argument, { size: 64, usage: 136, mappedAtCreation: true });
+        });
+    });
+
+    describe('createColorTargetTexture()', () => {
+        it('creates a render attachment of the given size and format that a shader can read', () => {
+            const { device, calls } = createFakeDevice();
+
+            const result = device.createColorTargetTexture(800, 600, 'rgba16float');
+            const call = findCall(calls, 'createTexture');
+
+            assert.equal(result.raw, call.result);
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'rgba16float', usage: 20 });
         });
     });
 

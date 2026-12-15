@@ -327,7 +327,9 @@ describe('Renderer', () => {
             const renderer = await Renderer.create(canvas as unknown as HTMLCanvasElement);
 
             assert.ok(renderer instanceof Renderer);
-            assert.deepEqual(configurations, [{ format: PREFERRED_CANVAS_FORMAT, device: gpuDevice }]);
+            assert.deepEqual(configurations, [
+                { format: PREFERRED_CANVAS_FORMAT, viewFormats: ['rgba8unorm-srgb'], device: gpuDevice },
+            ]);
         });
 
         it('rejects in an environment without WebGPU', async () => {
