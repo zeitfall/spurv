@@ -5,10 +5,6 @@ import { RenderDevice, RenderDeviceEventType } from '../gpu/index.ts';
 
 const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
 
-// The GPU objects of the package that back a live render device. Dawn crashes the process when the garbage collector
-// releases such an object before its device is destroyed.
-const retainedGPUs = new Set<GPU>();
-
 /**
  * Creates a render device on the WebGPU implementation for Node for the tests of the current suite.
  *
@@ -22,7 +18,8 @@ const retainedGPUs = new Set<GPU>();
 async function createTestRenderDevice() {
     Object.assign(globalThis, globals);
 
-    const gpu = create([]);
+    let gpu: GPU | null = create([]);
+
     const gpuAdapter = await gpu.requestAdapter();
 
     if (gpuAdapter === null) {
@@ -30,8 +27,6 @@ async function createTestRenderDevice() {
     }
 
     const gpuDevice = await gpuAdapter.requestDevice();
-
-    retainedGPUs.add(gpu);
 
     const renderDevice = new RenderDevice(gpuDevice, PREFERRED_CANVAS_FORMAT);
 
@@ -49,7 +44,7 @@ async function createTestRenderDevice() {
 
     after(() => {
         renderDevice.destroy();
-        retainedGPUs.delete(gpu);
+        gpu = null;
     });
 
     return renderDevice;

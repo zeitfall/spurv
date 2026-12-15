@@ -13,7 +13,7 @@ The answers build on these decisions:
 - [0022](0022-render-device-resources.md), device resources: a texture is resized by a replacement, and a resize to the current size does nothing.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is an object literal frozen with `Object.freeze`, from which its union type is derived.
 - [0028](0028-materials-and-shaders.md), shaders: a shader includes shared parts of WGSL code through a template literal, and the variants of one shader require a new ADR.
-- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates each pipeline when a frame first requires it and retains it, and every pipeline has the same pipeline layout.
+- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates each pipeline when a frame first requires it and retains it, and every pipeline that draws the batches of materials has the same pipeline layout.
 - [0038](0038-renderer-and-render-views.md), renderer: the renderer resizes its depth texture to the size of the canvas at the start of every `render`, a setting that belongs to one view of a scene is a member of `RenderView` and never mutable state of the renderer or a member of the camera, the extract phase is the only phase that reads the render view and its camera, and the clear color is a constant of the renderer.
 
 ## Decision

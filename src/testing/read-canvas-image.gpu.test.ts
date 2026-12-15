@@ -83,12 +83,12 @@ describe('readCanvasImage()', async () => {
 
         assert.ok(canvasContext);
 
-        await assert.rejects(readCanvasImage(canvasContext), Error);
+        await assert.rejects(readCanvasImage(canvasContext), /expected a configured canvas context/);
     });
 
     it('throws for a format other than rgba8unorm', async () => {
         const canvasContext = renderDevice.createCanvasContext(createFakeCanvas(2, 1), { format: 'bgra8unorm' });
 
-        await assert.rejects(readCanvasImage(canvasContext), Error);
+        await assert.rejects(readCanvasImage(canvasContext), /expected the format rgba8unorm, received bgra8unorm/);
     });
 });

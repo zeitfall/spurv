@@ -22,7 +22,7 @@ The rules for modules and layers are defined in [0010](decisions/0010-module-bou
 
 The planned module is `lights` in layer 2.
 
-Three areas of the repository lie outside the layers: `src/testing` holds helpers used only by tests together with the golden images of the image tests in `src/testing/golden-images/`, `scripts/` holds the development tooling, and `examples/` holds one example per milestone.
+Three areas of the repository lie outside the layers: `src/testing` holds helpers used only by tests together with the files that tests read in `src/testing/fixtures/`, `scripts/` holds the development tooling, and `examples/` holds one example per milestone.
 
 ## Stages
 
@@ -56,3 +56,4 @@ This table lists the questions that span several modules; a question confined to
 | Topic         | Question                                                   | Resolved in                |
 | ------------- | ---------------------------------------------------------- | -------------------------- |
 | Asset loading | Which modules hold the texture loader and the model loader | ADRs of milestones 7 and 8 |
+| Image tests   | Where the image tests of the modules below `renderer` live | ADRs of milestone 6        |

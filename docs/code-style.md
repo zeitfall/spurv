@@ -77,7 +77,7 @@ function computeAspectRatio(canvas: HTMLCanvasElement) {
 - A numbered name starts with its number followed by a hyphen: `0001-record-decisions.md`, `01-example-a/`.
 - Digits attach to the word they follow: a class `Base64Codec` lives in `base64-codec.ts`.
 - An acronym counts as a single word: a class `HTTPClient` lives in `http-client.ts`.
-- A test file is named after its subject: `<subject>.test.ts`.
+- A test file is named after its subject: `<subject>.test.ts`. The tests of a subject that run on a GPU device live in `<subject>.gpu.test.ts` ([0037](decisions/0037-golden-image-tests.md)).
 
 ## File structure
 

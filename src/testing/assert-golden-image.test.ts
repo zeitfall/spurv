@@ -13,7 +13,7 @@ import {
 import { assertGoldenImage } from './assert-golden-image.ts';
 import { readPNGFile, writePNGFile } from './png-files.ts';
 
-const GOLDEN_IMAGE_DIRECTORY = join(import.meta.dirname, 'golden-images');
+const GOLDEN_IMAGE_DIRECTORY = join(import.meta.dirname, 'fixtures', 'golden-images');
 const TEST_OUTPUT_DIRECTORY = join(import.meta.dirname, '..', '..', 'test-output');
 const UPDATE_VARIABLE_NAME = 'UPDATE_GOLDEN_IMAGES';
 
@@ -26,7 +26,7 @@ const GOLDEN_IMAGE_WIDTH = 20;
 const GOLDEN_IMAGE_HEIGHT = 10;
 const GOLDEN_IMAGE_PIXEL: readonly number[] = Object.freeze([128, 128, 128, 255]);
 
-function createGoldenImage(width = GOLDEN_IMAGE_WIDTH, height = GOLDEN_IMAGE_HEIGHT) {
+function createUniformImage(width: number, height: number) {
     const pixels = new Uint8Array(4 * width * height);
 
     for (let i = 0; i < width * height; i++) {
@@ -34,6 +34,10 @@ function createGoldenImage(width = GOLDEN_IMAGE_WIDTH, height = GOLDEN_IMAGE_HEI
     }
 
     return { width, height, pixels };
+}
+
+function createGoldenImage() {
+    return createUniformImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT);
 }
 
 function createImageWithChangedPixels(changedPixelCount: number, channelChange: number) {
@@ -114,7 +118,7 @@ describe('assertGoldenImage()', () => {
     });
 
     it('rejects an image of another size and writes it into test-output', async () => {
-        const image = createGoldenImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT + 1);
+        const image = createUniformImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT + 1);
 
         await assert.rejects(assertGoldenImage(image, GOLDEN_IMAGE_NAME), AssertionError);
 
@@ -132,7 +136,7 @@ describe('assertGoldenImage()', () => {
     });
 
     it('removes the image of the differences of an earlier mismatch when the size differs', async () => {
-        const image = createGoldenImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT + 1);
+        const image = createUniformImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT + 1);
 
         await assert.rejects(assertGoldenImage(createImageWithChangedPixels(2, 3), GOLDEN_IMAGE_NAME), AssertionError);
         await assert.rejects(assertGoldenImage(image, GOLDEN_IMAGE_NAME), AssertionError);
@@ -143,13 +147,16 @@ describe('assertGoldenImage()', () => {
         assert.equal(existsSync(DIFFERENCE_IMAGE_PATH), false);
     });
 
-    it('rejects an image whose golden image is missing', async () => {
+    it('rejects an image whose golden image is missing and writes it into test-output', async () => {
         await rm(GOLDEN_IMAGE_PATH);
 
         await assert.rejects(assertGoldenImage(createGoldenImage(), GOLDEN_IMAGE_NAME), AssertionError);
+
+        assert.equal(existsSync(RENDERED_IMAGE_PATH), true);
+        assert.equal(existsSync(DIFFERENCE_IMAGE_PATH), false);
     });
 
-    it('replaces the golden image without a comparison while UPDATE_GOLDEN_IMAGES is 1', async () => {
+    it('replaces a golden image that does not match while UPDATE_GOLDEN_IMAGES is 1', async () => {
         const image = createImageWithChangedPixels(200, 100);
 
         process.env[UPDATE_VARIABLE_NAME] = '1';
@@ -159,6 +166,40 @@ describe('assertGoldenImage()', () => {
         const goldenImage = await readPNGFile(GOLDEN_IMAGE_PATH);
 
         assert.deepEqual([...goldenImage.pixels], [...image.pixels]);
+    });
+
+    it('keeps a golden image that matches within the tolerance while UPDATE_GOLDEN_IMAGES is 1', async () => {
+        const image = createImageWithChangedPixels(200, 2);
+
+        process.env[UPDATE_VARIABLE_NAME] = '1';
+
+        await assertGoldenImage(image, GOLDEN_IMAGE_NAME);
+
+        const goldenImage = await readPNGFile(GOLDEN_IMAGE_PATH);
+
+        assert.deepEqual([...goldenImage.pixels], [...createGoldenImage().pixels]);
+    });
+
+    it('writes a missing golden image while UPDATE_GOLDEN_IMAGES is 1', async () => {
+        await rm(GOLDEN_IMAGE_PATH);
+
+        process.env[UPDATE_VARIABLE_NAME] = '1';
+
+        await assertGoldenImage(createGoldenImage(), GOLDEN_IMAGE_NAME);
+
+        assert.equal(existsSync(GOLDEN_IMAGE_PATH), true);
+    });
+
+    it('replaces a golden image of another size while UPDATE_GOLDEN_IMAGES is 1', async () => {
+        const image = createUniformImage(GOLDEN_IMAGE_WIDTH, GOLDEN_IMAGE_HEIGHT + 1);
+
+        process.env[UPDATE_VARIABLE_NAME] = '1';
+
+        await assertGoldenImage(image, GOLDEN_IMAGE_NAME);
+
+        const goldenImage = await readPNGFile(GOLDEN_IMAGE_PATH);
+
+        assert.equal(goldenImage.height, GOLDEN_IMAGE_HEIGHT + 1);
     });
 
     it('removes the images of an earlier mismatch while UPDATE_GOLDEN_IMAGES is 1', async () => {

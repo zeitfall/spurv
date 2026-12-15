@@ -7,7 +7,7 @@ import { readPNGFile, writePNGFile } from './png-files.ts';
 
 import type { RGBAImage } from './types.ts';
 
-const GOLDEN_IMAGE_DIRECTORY = join(import.meta.dirname, 'golden-images');
+const GOLDEN_IMAGE_DIRECTORY = join(import.meta.dirname, 'fixtures', 'golden-images');
 const TEST_OUTPUT_DIRECTORY = join(import.meta.dirname, '..', '..', 'test-output');
 const UPDATE_VARIABLE_NAME = 'UPDATE_GOLDEN_IMAGES';
 
@@ -27,14 +27,23 @@ const MATCH_BRIGHTNESS = 0.25;
  * @throws AssertionError if the golden image is missing, if its size differs, or if too many pixels differ from it.
  *
  * @remarks A pixel differs when one of its channels differs by more than a small tolerance.
- * @remarks With the environment variable `UPDATE_GOLDEN_IMAGES` set to 1, the image replaces the golden image and
- * is not compared.
- * @remarks On a mismatch, the image and an image of the differences are written into `test-output/` at the root of
- * the repository.
+ * @remarks With the environment variable `UPDATE_GOLDEN_IMAGES` set to 1, an image that does not match replaces the
+ * golden image or becomes the missing golden image, and an image that matches leaves the golden image unchanged.
+ * @remarks On a mismatch, the image is written into `test-output/` at the root of the repository, together with an
+ * image of the differences when both images have the same size.
  * @remarks On a match or an update, the images that an earlier mismatch wrote under the given name are removed.
  */
 async function assertGoldenImage(image: RGBAImage, goldenImageName: string) {
     const goldenImagePath = join(GOLDEN_IMAGE_DIRECTORY, `${goldenImageName}.png`);
+    const goldenImage = await readGoldenImage(goldenImagePath);
+
+    const mismatchMessage = describeMismatch(image, goldenImage, goldenImageName);
+
+    if (mismatchMessage === null) {
+        await removeTestOutput(goldenImageName);
+
+        return;
+    }
 
     if (process.env[UPDATE_VARIABLE_NAME] === '1') {
         await mkdir(GOLDEN_IMAGE_DIRECTORY, { recursive: true });
@@ -44,42 +53,47 @@ async function assertGoldenImage(image: RGBAImage, goldenImageName: string) {
         return;
     }
 
-    if (existsSync(goldenImagePath) === false) {
-        throw new AssertionError({
-            message: `assertGoldenImage: expected the golden image ${goldenImageName}.png, received none.`,
-            operator: 'assertGoldenImage',
-        });
+    if (goldenImage !== null && matchesSize(image, goldenImage)) {
+        await writeTestOutput(goldenImageName, image, createDifferenceImage(image, goldenImage));
     }
-
-    const goldenImage = await readPNGFile(goldenImagePath);
-
-    if (image.width !== goldenImage.width || image.height !== goldenImage.height) {
+    else {
         await writeTestOutput(goldenImageName, image, null);
-
-        throw new AssertionError({
-            message: `assertGoldenImage: expected the size ${goldenImage.width} by ${goldenImage.height} of ` +
-                `${goldenImageName}.png, received ${image.width} by ${image.height}.`,
-            operator: 'assertGoldenImage',
-        });
     }
 
-    const pixelCount = image.width * image.height;
-    const maxMismatchedPixelCount = Math.floor(MAX_MISMATCHED_PIXEL_FRACTION * pixelCount);
+    throw new AssertionError({ message: mismatchMessage, operator: 'assertGoldenImage' });
+}
+
+async function readGoldenImage(goldenImagePath: string) {
+    if (existsSync(goldenImagePath) === false) {
+        return null;
+    }
+
+    return readPNGFile(goldenImagePath);
+}
+
+function describeMismatch(image: RGBAImage, goldenImage: RGBAImage | null, goldenImageName: string) {
+    if (goldenImage === null) {
+        return `assertGoldenImage: expected the golden image ${goldenImageName}.png, received none.`;
+    }
+
+    if (matchesSize(image, goldenImage) === false) {
+        return `assertGoldenImage: expected the size ${goldenImage.width} by ${goldenImage.height} of ` +
+            `${goldenImageName}.png, received ${image.width} by ${image.height}.`;
+    }
+
+    const maxMismatchedPixelCount = Math.floor(MAX_MISMATCHED_PIXEL_FRACTION * image.width * image.height);
     const mismatchedPixelCount = countMismatchedPixels(image, goldenImage);
 
     if (mismatchedPixelCount <= maxMismatchedPixelCount) {
-        await removeTestOutput(goldenImageName);
-
-        return;
+        return null;
     }
 
-    await writeTestOutput(goldenImageName, image, createDifferenceImage(image, goldenImage));
+    return `assertGoldenImage: expected at most ${maxMismatchedPixelCount} pixels that differ from ` +
+        `${goldenImageName}.png, received ${mismatchedPixelCount}.`;
+}
 
-    throw new AssertionError({
-        message: `assertGoldenImage: expected at most ${maxMismatchedPixelCount} pixels that differ from ` +
-            `${goldenImageName}.png, received ${mismatchedPixelCount}.`,
-        operator: 'assertGoldenImage',
-    });
+function matchesSize(image: RGBAImage, goldenImage: RGBAImage) {
+    return image.width === goldenImage.width && image.height === goldenImage.height;
 }
 
 function countMismatchedPixels(image: RGBAImage, goldenImage: RGBAImage) {

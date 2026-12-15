@@ -90,4 +90,4 @@ These rules are kept from 0027 without a change.
 - The listeners of a renderer do not pass to the renderer that replaces it after a loss.
 - The `target` of an event is an object of the device and not the renderer, and the details of the events are objects of WebGPU, so the public API contains these types.
 - Automatic recovery, several render views of one canvas, and options of the device can be introduced later without a breaking change.
-- The documents that cite 0027 for its rules cite this ADR once it is accepted, as an editorial correction.
+- The documents that cite 0027 for its rules, the ADRs 0029, 0031, and 0033, cite this ADR once it is accepted, as an editorial correction.
