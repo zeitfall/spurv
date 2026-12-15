@@ -270,8 +270,7 @@ class LookControllerBehavior extends ControllerBehavior {
     update(node: SceneNode, deltaTime: number) {
         this.#actionState.copyValueTo(_vector2A);
 
-        this.#targetYawPitch.add(_vector2A);
-        this.#targetYawPitch.clamp(this.#minYawPitch, this.#maxYawPitch);
+        this.#targetYawPitch.add(_vector2A).clamp(this.#minYawPitch, this.#maxYawPitch);
 
         this.#currentYawPitch.damp(this.#targetYawPitch, this.#dampingRate, deltaTime);
 

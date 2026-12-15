@@ -22,7 +22,7 @@ The rules for modules and layers are defined in [0010](decisions/0010-module-bou
 
 The planned module is `lights` in layer 2.
 
-Three areas of the repository lie outside the layers: `src/testing` holds helpers used only by tests, `scripts/` holds the development tooling, and `examples/` holds one example per milestone.
+Three areas of the repository lie outside the layers: `src/testing` holds helpers used only by tests together with the golden images of the image tests in `src/testing/golden-images/`, `scripts/` holds the development tooling, and `examples/` holds one example per milestone.
 
 ## Stages
 
@@ -43,17 +43,16 @@ A milestone is a vertical slice of the library that ends in a runnable example i
 | 3 | `03-renderer`        | The scene of `02-hierarchy` through the public API. `gpu`, `renderer`, components, `cameras`, `geometry`, `materials`, `meshes`. | Done    |
 | 4 | `04-input`           | Keyboard and mouse input through actions and mapping contexts. `input`; a first-person camera that the example computes.         | Done    |
 | 5 | `05-controllers`     | Orbit and fly camera controllers on top of `input`.                                                                              | Done    |
-| 6 | `06-lighting`        | `lights` and lit materials.                                                                                                      | Planned |
-| 7 | `07-assets`          | Textures and model loading from glTF.                                                                                            | Planned |
+| 6 | `06-lighting`        | Lights in physical units and a metallic-roughness material. `lights`; exposure; HDR and tone mapping; image tests, added first.  | Planned |
+| 7 | `07-textures`        | Textured materials. Image loading; samplers; mipmap generation; sRGB and linear data; normal maps with tangents; MSAA.           | Planned |
+| 8 | `08-gltf`            | Static scenes from glTF. All accessor formats; node hierarchies; alpha and double-sided materials; release of GPU resources.     | Planned |
 
-Shadows, a frame graph, culling, and instancing follow these milestones and are not yet scheduled.
-
-Until `renderer` exists, an example calls WebGPU directly, since the WebGPU restriction of [0010](decisions/0010-module-boundaries-and-layers.md) applies only to `src/`.
+The milestones that follow milestone 8 have no numbers yet, and their intended order is shadows together with a frame graph, then frustum culling and instancing with a benchmark example, and then GPU-driven rendering with compute culling and indirect draws. Image-based lighting, skyboxes, sorted transparency, picking, and post-processing are not yet ordered.
 
 ## Open questions
 
 This table lists the questions that span several modules; a question confined to one module is kept in the plan of that module.
 
-| Topic              | Question                                                                    | Resolved in        |
-| ------------------ | --------------------------------------------------------------------------- | ------------------ |
-| Asset loading      | Which module holds the texture and model loaders                            | ADR of milestone 7 |
+| Topic         | Question                                                   | Resolved in                |
+| ------------- | ---------------------------------------------------------- | -------------------------- |
+| Asset loading | Which modules hold the texture loader and the model loader | ADRs of milestones 7 and 8 |

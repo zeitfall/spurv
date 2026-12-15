@@ -8,7 +8,8 @@ In addition to the short forms that the code style permits ([code-style.md](code
 
 - the vector components `x`, `y`, `z`, and `w`;
 - matrix elements, written as `m` followed by the row and the column index, both counted from 0: `m00`, `m23`;
-- the acronyms `GPU`, `URL`, `JSON`, `WGSL`, `GLTF`, `RGB`, `RGBA`, `HDR`, `UV`, `NDC`, and `LOD`;
+- the acronyms `GPU`, `URL`, `JSON`, `WGSL`, `GLTF`, `RGB`, `RGBA`, `HDR`, `SRGB`, `PBR`, `ACES`, `UV`, `NDC`, and `LOD`;
+- the name of the tone mapper `AgX`, written `AGX` in an enum key;
 - the interpolation terms `lerp` (linear interpolation) and `slerp` (spherical linear interpolation), either alone or within a compound identifier such as `inverseLerp`.
 
 The mathematical module of the library is `math`. It is the only module whose code names local variables after the notation of a formula ([code-style.md](code-style.md#abbreviations)).

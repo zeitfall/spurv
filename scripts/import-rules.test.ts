@@ -65,6 +65,51 @@ describe('checkImports()', () => {
         assert.deepEqual(findRules(files), []);
     });
 
+    it('accepts an import of gpu from src/testing', () => {
+        const files = [{ path: 'src/testing/device.ts', text: 'import { Device } from \'../gpu/index.ts\';' }];
+
+        assert.deepEqual(findRules(files), []);
+    });
+
+    it('reports an import of gpu from a test file outside renderer', () => {
+        const files = [{ path: 'src/scene/scene.test.ts', text: 'import { Device } from \'../gpu/index.ts\';' }];
+
+        assert.deepEqual(findRules(files), ['gpu-access']);
+    });
+
+    it('accepts an import of the webgpu package from src/testing', () => {
+        const files = [{ path: 'src/testing/device.ts', text: 'import { create, globals } from \'webgpu\';' }];
+
+        assert.deepEqual(findRules(files), []);
+    });
+
+    it('reports an import of the webgpu package outside src/testing', () => {
+        const files = [
+            { path: 'src/renderer/renderer.test.ts', text: 'import { create } from \'webgpu\';' },
+            { path: 'src/gpu/device.ts', text: 'import { create } from \'webgpu\';' },
+            { path: 'scripts/script-a.ts', text: 'import { create } from \'webgpu\';' },
+        ];
+
+        assert.deepEqual(findRules(files), ['webgpu-package', 'webgpu-package', 'webgpu-package']);
+    });
+
+    it('reports an import of a file of the webgpu package outside src/testing', () => {
+        const files = [{ path: 'src/gpu/device.ts', text: 'import { create } from \'webgpu/index.js\';' }];
+
+        assert.deepEqual(findRules(files), ['webgpu-package']);
+    });
+
+    it('accepts packages whose names only begin with webgpu', () => {
+        const text = [
+            'import { functionA } from \'webgpu-utils\';',
+            'import type { TypeA } from \'@webgpu/types\';',
+        ].join('\n');
+
+        const files = [{ path: 'src/gpu/device.ts', text }];
+
+        assert.deepEqual(findRules(files), []);
+    });
+
     it('reports an import of the own index from a file of the module', () => {
         const files = [{ path: 'src/scene/scene.ts', text: 'import { SceneNode } from \'./index.ts\';' }];
 
@@ -140,6 +185,18 @@ describe('checkImports()', () => {
         ];
 
         assert.deepEqual(findRules(files), []);
+    });
+
+    it('accepts WebGPU identifiers in src/testing', () => {
+        const files = [{ path: 'src/testing/device.ts', text: 'const usage = GPUTextureUsage.COPY_SRC;' }];
+
+        assert.deepEqual(findRules(files), []);
+    });
+
+    it('reports a WebGPU identifier in a test file outside gpu and renderer', () => {
+        const files = [{ path: 'src/scene/scene.test.ts', text: 'const usage = GPUBufferUsage.VERTEX;' }];
+
+        assert.deepEqual(findRules(files), ['webgpu']);
     });
 
     it('accepts identifiers that contain GPU inside a word', () => {

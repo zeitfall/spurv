@@ -692,7 +692,7 @@ The structure follows these rules:
 
 The content follows these rules:
 
-- Expected values do not depend on the code under test. They are derived by hand or taken from a source cited in the plan or ADR concerned ([references.md](references.md)).
+- Expected values do not depend on the code under test. They are derived by hand or taken from a source cited in the plan or ADR concerned ([references.md](references.md)). A golden image is the only exception: it is produced by the code under test and approved by eye before it is committed ([0037](decisions/0037-golden-image-tests.md)).
 - Every degenerate case documented in TSDoc has a test.
 - Every bug fix adds a regression test, which is written before the fix.
 - Tests are deterministic: they use no unseeded randomness, do not depend on time, and share no mutable state.
@@ -737,7 +737,7 @@ Shader code is WGSL that is kept in template literals.
 
 - Shader code is a module constant, and it is indented by one level inside its template literal.
 - A part that several shaders share is a constant whose name ends in `_SHADER_CODE`. It lives in a file of its own that is named after it: `PART_A_SHADER_CODE` lives in `part-a-shader-code.ts`.
-- A complete shader is a frozen object whose name ends in `_SHADER`. It serves one class and lives in the file of that class, after the class.
+- A complete shader is a frozen object whose name ends in `_SHADER`. It serves one class and lives in the file of that class, after the class. A set of complete shaders that a lookup table selects by the value of an enum object lives in the file of that table, before the table.
 - The code of a complete shader is a constant whose name is the name of the shader followed by `_CODE`. The code directly precedes the shader, and a constant that only the code interpolates directly precedes the code.
 - A shader includes a part through an interpolation at the beginning of its code.
 - A number that TypeScript defines, such as a shader location, is interpolated and is never repeated as a literal.

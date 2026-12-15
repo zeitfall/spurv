@@ -8,18 +8,20 @@ Graphics library based on WebGPU and TypeScript.
 
 - Node.js 26 or later
 - A browser with WebGPU support
+- A GPU adapter for `npm test`, which a Linux machine without a GPU obtains from the package `mesa-vulkan-drivers`
 
 ## Scripts
 
-| Command                    | Action                                                                                                                 |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `npm run build:library`    | Emit ESM and `.d.ts` to `dist/library/`                                                                                |
-| `npm run check:types`      | Type-check sources, tests, scripts, examples, and the Vite configuration                                               |
-| `npm run check:imports`    | Check module boundaries and layers ([0010](docs/decisions/0010-module-boundaries-and-layers.md))                       |
-| `npm test`                 | Run unit tests (`node:test`)                                                                                           |
-| `npm run dev:examples`     | Serve the examples at `http://localhost:5173` with live reload ([0017](docs/decisions/0017-toolchain-and-examples.md)) |
-| `npm run build:examples`   | Build the examples to `dist/examples/` ([0017](docs/decisions/0017-toolchain-and-examples.md))                         |
-| `npm run preview:examples` | Serve the built examples from `dist/examples/` at `http://localhost:4173`                                              |
+| Command                           | Action                                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build:library`           | Emit ESM and `.d.ts` to `dist/library/`                                                                                          |
+| `npm run check:types`             | Type-check sources, tests, scripts, examples, and the Vite configuration                                                         |
+| `npm run check:imports`           | Check module boundaries and layers ([0010](docs/decisions/0010-module-boundaries-and-layers.md))                                 |
+| `npm test`                        | Run unit tests and golden image tests (`node:test`)                                                                              |
+| `UPDATE_GOLDEN_IMAGES=1 npm test` | Run the tests and write every rendered image as the golden image of its case ([0037](docs/decisions/0037-golden-image-tests.md)) |
+| `npm run dev:examples`            | Serve the examples at `http://localhost:5173` with live reload ([0017](docs/decisions/0017-toolchain-and-examples.md))           |
+| `npm run build:examples`          | Build the examples to `dist/examples/` ([0017](docs/decisions/0017-toolchain-and-examples.md))                                   |
+| `npm run preview:examples`        | Serve the built examples from `dist/examples/` at `http://localhost:4173`                                                        |
 
 ## Documentation
 
