@@ -79,3 +79,7 @@ Every list item is a complete sentence under the documentation rules of [CONTRIB
 | [0033](0033-scene-component-lifecycle.md)      | Scene component lifecycle             | Accepted           |
 | [0034](0034-controllers.md)                    | Controllers                           | Accepted           |
 | [0035](0035-scene-update-pass.md)              | Scene update pass                     | Accepted           |
+| [0036](0036-color-and-tone-mapping.md)         | Color and tone mapping                | Proposed           |
+| [0037](0037-golden-image-tests.md)             | Golden image tests                    | Proposed           |
+| [0038](0038-renderer-and-render-views.md)      | Renderer and render views             | Proposed           |
+| [0039](0039-module-boundaries-and-layers.md)   | Module boundaries and layers          | Proposed           |
