@@ -8,6 +8,8 @@ import {
     it,
 } from 'node:test';
 
+import { Vector3, degreesToRadians } from '../math/index.ts';
+
 import { RenderDevice } from '../gpu/index.ts';
 
 import { Scene, SceneNode } from '../scene/index.ts';
@@ -26,6 +28,13 @@ import { NormalMaterial, type Material } from '../materials/index.ts';
 import { Mesh } from '../meshes/index.ts';
 
 import { Renderer } from './renderer.ts';
+
+import {
+    assertGoldenImage,
+    createFakeCanvas,
+    createTestRenderDevice,
+    readCanvasImage,
+} from '../testing/index.ts';
 
 interface FakeTexture {
     width: number;
@@ -64,6 +73,10 @@ const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
 const MAX_TEXTURE_DIMENSION = 8192;
 
 const BUFFER_USAGE = Object.freeze({ COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 });
+
+const GOLDEN_IMAGE_SIZE = 64;
+const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
+const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
 
 function settle() {
     return new Promise((resolve) => {
@@ -271,6 +284,40 @@ function createFlatGeometry() {
             VertexAttributeName.NORMAL,
             new VertexAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], VertexFormat.FLOAT32X3),
         );
+}
+
+function createCubeGeometry() {
+    return new Geometry()
+        .setAttribute(
+            VertexAttributeName.POSITION,
+            new VertexAttribute([
+                0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5,
+                -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5,
+                -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5,
+                -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5,
+                -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5,
+                0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5,
+            ], VertexFormat.FLOAT32X3),
+        )
+        .setAttribute(
+            VertexAttributeName.NORMAL,
+            new VertexAttribute([
+                1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,
+                -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0,
+                0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0,
+                0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0,
+                0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+                0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1,
+            ], VertexFormat.FLOAT32X3),
+        )
+        .setIndices(new Uint16Array([
+            0, 1, 2, 0, 2, 3,
+            4, 5, 6, 4, 6, 7,
+            8, 9, 10, 8, 10, 11,
+            12, 13, 14, 12, 14, 15,
+            16, 17, 18, 16, 18, 19,
+            20, 21, 22, 20, 22, 23,
+        ]));
 }
 
 function appendMesh(scene: Scene, geometry: Geometry, material: Material) {
@@ -572,6 +619,34 @@ describe('Renderer', () => {
                 [6, 1, 0, 0, 0],
                 [6, 1, 0, 0, 1],
             ]);
+        });
+
+        // The test runs last in the suite, because the render device of the package replaces the stubs of the WebGPU
+        // constants with the real constants, whose values the other tests share.
+        it('draws the faces of a cube in the colors of their normals', async () => {
+            const renderDevice = await createTestRenderDevice();
+            const canvas = createFakeCanvas(GOLDEN_IMAGE_SIZE, GOLDEN_IMAGE_SIZE);
+            const canvasContext = renderDevice.createCanvasContext(canvas);
+            const renderer = new Renderer(renderDevice, canvasContext);
+
+            const scene = new Scene();
+            const cubeNode = new SceneNode();
+            const camera = new Camera(new PerspectiveProjection(degreesToRadians(60), 0.1, 10));
+            const cameraNode = new SceneNode();
+
+            cubeNode.addComponent(new Mesh(createCubeGeometry(), new NormalMaterial()));
+            cubeNode.transform.rotation.setFromAxisAngle(Y_AXIS, degreesToRadians(30));
+
+            cameraNode.addComponent(camera);
+            cameraNode.transform.position.set(0, 1.2, 2.08);
+            cameraNode.transform.rotation.setFromAxisAngle(X_AXIS, degreesToRadians(-30));
+
+            scene.root.addChild(cubeNode).addChild(cameraNode);
+            scene.update(0);
+
+            renderer.render(scene, camera);
+
+            await assertGoldenImage(await readCanvasImage(canvasContext), 'renderer-normal-material-cube');
         });
     });
 
