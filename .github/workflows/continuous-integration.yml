@@ -32,8 +32,19 @@ jobs:
       - name: Check Types
         run: npm run check:types
 
+      - name: Install Software Vulkan
+        run: sudo apt-get update && sudo apt-get install --yes mesa-vulkan-drivers
+
       - name: Run Tests
         run: npm test
+
+      - name: Upload Test Output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output
+          path: test-output/
+          if-no-files-found: ignore
 
       - name: Check Imports
         run: npm run check:imports

@@ -8,5 +8,8 @@ dist/
 # Test coverage
 coverage/
 
+# Images of failed golden image tests
+test-output/
+
 # OS
 .DS_Store

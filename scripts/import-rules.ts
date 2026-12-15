@@ -15,7 +15,8 @@ type ImportRule =
     | 'own-index'
     | 'testing'
     | 'type-modifier'
-    | 'webgpu';
+    | 'webgpu'
+    | 'webgpu-package';
 
 type MaskState = 'code' | 'line-comment' | 'block-comment' | '\'' | '"' | '`';
 
@@ -52,6 +53,8 @@ interface CycleSearch {
 const ARCHITECTURE_PATH = 'docs/architecture.md';
 const LAYER_SECTION_HEADING = '## Modules and layers';
 const PUBLIC_PACKAGE = 'spurv';
+const WEBGPU_PACKAGE = 'webgpu';
+const TESTING_DIRECTORY = 'src/testing/';
 const GPU_MODULES = Object.freeze(['gpu', 'renderer']);
 const COMMENT_STATES: readonly MaskState[] = Object.freeze(['line-comment', 'block-comment']);
 
@@ -102,7 +105,8 @@ function checkFile(file: SourceFile, layers: ReadonlyMap<string, number>) {
 
     const fileModule = findModule(file.path);
     const fileIsLibrary = file.path.startsWith('src/');
-    const fileCanUseWebGPU = fileModule !== null && GPU_MODULES.includes(fileModule);
+    const fileIsTesting = file.path.startsWith(TESTING_DIRECTORY);
+    const fileCanUseWebGPU = fileIsTesting || (fileModule !== null && GPU_MODULES.includes(fileModule));
 
     const violations: Violation[] = [];
 
@@ -121,7 +125,7 @@ function checkFile(file: SourceFile, layers: ReadonlyMap<string, number>) {
                 path: file.path,
                 line: findLine(maskedText, match.index),
                 rule: 'webgpu',
-                message: `expected no WebGPU API outside gpu and renderer, received ${match[0]}.`,
+                message: `expected no WebGPU API outside gpu, renderer, and src/testing, received ${match[0]}.`,
             });
         }
     }
@@ -295,14 +299,27 @@ function checkImport(importerPath: string, statement: ImportStatement, layers: R
         return violations;
     }
 
+    const importerIsTesting = importerPath.startsWith(TESTING_DIRECTORY);
+    const importerIsTest = importerPath.endsWith('.test.ts') || importerIsTesting;
+
+    const specifierIsWebGPUPackage = statement.specifier.split('/')[0] === WEBGPU_PACKAGE;
+
+    if (specifierIsWebGPUPackage && importerIsTesting === false) {
+        violations.push({
+            path: importerPath,
+            line: statement.line,
+            rule: 'webgpu-package',
+            message: `expected an import of webgpu from src/testing, received an import from ${importerPath}.`,
+        });
+    }
+
     const targetPath = resolveSpecifier(importerPath, statement.specifier);
 
     if (targetPath === null) {
         return violations;
     }
 
-    const importerIsTest = importerPath.endsWith('.test.ts') || importerPath.startsWith('src/testing/');
-    const targetIsTesting = targetPath.startsWith('src/testing/');
+    const targetIsTesting = targetPath.startsWith(TESTING_DIRECTORY);
 
     if (targetIsTesting && importerIsTest === false) {
         violations.push({
@@ -344,12 +361,12 @@ function checkImport(importerPath: string, statement: ImportStatement, layers: R
         });
     }
 
-    if (targetModule === 'gpu' && importerModule !== 'renderer') {
+    if (targetModule === 'gpu' && importerModule !== 'renderer' && importerIsTesting === false) {
         violations.push({
             path: importerPath,
             line: statement.line,
             rule: 'gpu-access',
-            message: `expected an import of gpu from renderer only, received an import from ${importerPath}.`,
+            message: `expected an import of gpu from renderer or src/testing, received an import from ${importerPath}.`,
         });
     }
 
