@@ -9,7 +9,7 @@ This plan relies on the module `gpu`.
 - [x] The package `webgpu` as a development dependency with an exactly pinned version
 - [x] The exception for `src/testing` in `scripts/import-rules.ts`
 - [x] A helper that creates a `RenderDevice` on a device of the package with the preferred canvas format `rgba8unorm`, and that destroys the device and releases the package when the tests of a file end
-- [x] A fake canvas whose context is a stub of `GPUCanvasContext`
+- [x] A fake canvas whose context is a fake `GPUCanvasContext`
 - [x] Helpers that write and read PNG files with 8-bit RGBA pixels
 - [x] A comparison helper with a tolerance, the command `UPDATE_GOLDEN_IMAGES=1 npm test`, and the output of a mismatch into `test-output/`
 - [x] `test-output/` in `.gitignore`

@@ -32,10 +32,11 @@ These rules are kept from 0010. The rules on `gpu` and WebGPU gain the exception
 
 ### Rejected alternatives
 
-- The helpers of image tests among the test files of `renderer`, which may already import `gpu`: the tests of other modules, such as those of lights and materials, render as well and would import the test files of another module.
+- The helpers of image tests among the test files of `renderer`, which may already import `gpu`: every other module lies below `renderer`, so its tests could not import them, whereas 0011 places shared test helpers in `src/testing`.
 
 ## Consequences
 
-- Every module except `gpu` and `renderer` remains testable in Node without a GPU. A test of any module may render through the helpers of `src/testing`, whereas the module itself still cannot import `gpu`.
+- Every module except `gpu` and `renderer` remains testable in Node without a GPU.
+- A test belongs to its module (0011), so a test of a module below `renderer`, such as one of lights or materials, cannot import `renderer` to render a scene. Where the image tests of such a module live is decided together with that module ([architecture.md](../architecture.md#open-questions)).
 - `scripts/check-imports.ts` checks the exception for `src/testing` and the rule on the package `webgpu` together with the other import rules.
-- Once this ADR is accepted, the documents that cite 0010 for a rule or a consequence that this ADR keeps cite this ADR instead, as an editorial correction: [architecture.md](../architecture.md), the [README](../../README.md), and the ADRs 0011, 0016, 0017, 0019, 0023, 0024, 0026, 0028, 0030, 0031, 0032, and 0034. The ADRs 0020 and 0027 keep their citations of 0010 as history, since they state that only `renderer` imports `gpu`.
+- Once this ADR is accepted, the documents that cite 0010 for a rule or a consequence that this ADR keeps cite this ADR instead, as an editorial correction: [architecture.md](../architecture.md), the [README](../../README.md), and the Accepted ADRs 0011, 0017, 0020, 0023, 0024, 0026, 0028, 0030, 0031, 0032, and 0034. The rule of 0020 that only `renderer` imports `gpu` concerns the modules of the library, for which this ADR keeps it. The superseded ADRs 0016 and 0019, and 0027, which 0038 supersedes, keep their citations of 0010 as history.

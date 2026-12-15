@@ -17,21 +17,10 @@ const PNG_BYTES_PER_PIXEL = 4;
 
 const CHUNK_LENGTH_SIZE = 4;
 const CHUNK_TYPE_SIZE = 4;
-const CHUNK_CRC_SIZE = 4;
+const CHUNK_CHECKSUM_SIZE = 4;
 
 const FILTER_TYPE_NONE = 0;
-const FILTER_TYPE_SUB = 1;
-const FILTER_TYPE_UP = 2;
-const FILTER_TYPE_AVERAGE = 3;
-const FILTER_TYPE_PAETH = 4;
 
-/**
- * Creates the bytes of a PNG file with the pixels of the given image.
- *
- * @param image - The image to encode.
- *
- * @throws RangeError if the number of pixel bytes does not match the width and the height of the image.
- */
 function encodePNG(image: RGBAImage) {
     const imageRowLength = PNG_BYTES_PER_PIXEL * image.width;
 
@@ -72,7 +61,7 @@ function encodeChunk(chunkType: string, chunkData: Uint8Array) {
     const chunkDataStart = CHUNK_LENGTH_SIZE + CHUNK_TYPE_SIZE;
     const chunkDataEnd = chunkDataStart + chunkData.length;
 
-    const chunk = new Uint8Array(chunkDataEnd + CHUNK_CRC_SIZE);
+    const chunk = new Uint8Array(chunkDataEnd + CHUNK_CHECKSUM_SIZE);
     const chunkView = new DataView(chunk.buffer);
 
     chunkView.setUint32(0, chunkData.length);
@@ -83,15 +72,6 @@ function encodeChunk(chunkType: string, chunkData: Uint8Array) {
     return chunk;
 }
 
-/**
- * Creates an image with the pixels of the given bytes of a PNG file.
- *
- * @param bytes - The bytes of a PNG file with 8-bit RGBA pixels and without interlacing.
- *
- * @throws Error if the bytes lack the PNG signature or the IHDR chunk, if a chunk fails its checksum, if the pixels
- * are not 8-bit RGBA, if the image is interlaced, if the length of the image data does not match the size, or if a
- * row uses an unknown filter type.
- */
 function decodePNG(bytes: Uint8Array) {
     const signatureMatches = PNG_SIGNATURE.every((signatureByte, i) => bytes[i] === signatureByte);
 
@@ -114,9 +94,9 @@ function decodePNG(bytes: Uint8Array) {
         const chunkDataEnd = chunkDataStart + chunkLength;
         const chunkType = Buffer.from(bytes.subarray(chunkTypeStart, chunkDataStart)).toString('latin1');
         const chunkData = bytes.subarray(chunkDataStart, chunkDataEnd);
-        const chunkCRC = bytesView.getUint32(chunkDataEnd);
+        const chunkChecksum = bytesView.getUint32(chunkDataEnd);
 
-        if (crc32(bytes.subarray(chunkTypeStart, chunkDataEnd)) !== chunkCRC) {
+        if (crc32(bytes.subarray(chunkTypeStart, chunkDataEnd)) !== chunkChecksum) {
             throw new Error(`decodePNG: expected a valid checksum of the chunk ${chunkType}, received a mismatch.`);
         }
 
@@ -132,21 +112,36 @@ function decodePNG(bytes: Uint8Array) {
             break;
         }
 
-        chunkStart = chunkDataEnd + CHUNK_CRC_SIZE;
+        chunkStart = chunkDataEnd + CHUNK_CHECKSUM_SIZE;
     }
 
     if (headerFound === false) {
         throw new Error('decodePNG: expected an IHDR chunk, received none.');
     }
 
+    const imageRowLength = PNG_BYTES_PER_PIXEL * image.width;
+    const scanlineLength = imageRowLength + 1;
+
     const scanlines = inflateSync(Buffer.concat(imageDataChunks));
-    const scanlinesLength = (PNG_BYTES_PER_PIXEL * image.width + 1) * image.height;
+    const scanlinesLength = scanlineLength * image.height;
 
     if (scanlines.length !== scanlinesLength) {
         throw new Error(`decodePNG: expected ${scanlinesLength} bytes of image data, received ${scanlines.length}.`);
     }
 
-    image.pixels = reconstructPixels(scanlines, image.width, image.height);
+    image.pixels = new Uint8Array(imageRowLength * image.height);
+
+    for (let rowIndex = 0; rowIndex < image.height; rowIndex++) {
+        const scanlineStart = rowIndex * scanlineLength;
+        const filterType = scanlines[scanlineStart];
+        const row = scanlines.subarray(scanlineStart + 1, scanlineStart + scanlineLength);
+
+        if (filterType !== FILTER_TYPE_NONE) {
+            throw new Error(`decodePNG: expected the filter type None in row ${rowIndex}, received ${filterType}.`);
+        }
+
+        image.pixels.set(row, rowIndex * imageRowLength);
+    }
 
     return image;
 }
@@ -172,99 +167,12 @@ function decodeHeader(header: Uint8Array, image: RGBAImage) {
     image.height = headerView.getUint32(4);
 }
 
-function reconstructPixels(scanlines: Uint8Array, imageWidth: number, imageHeight: number) {
-    const imageRowLength = PNG_BYTES_PER_PIXEL * imageWidth;
-    const scanlineLength = imageRowLength + 1;
-
-    const pixels = new Uint8Array(imageRowLength * imageHeight);
-
-    let previousRow = new Uint8Array(imageRowLength);
-
-    for (let rowIndex = 0; rowIndex < imageHeight; rowIndex++) {
-        const scanlineStart = rowIndex * scanlineLength;
-        const filterType = scanlines[scanlineStart];
-        const filteredRow = scanlines.subarray(scanlineStart + 1, scanlineStart + scanlineLength);
-
-        const rowStart = rowIndex * imageRowLength;
-        const row = pixels.subarray(rowStart, rowStart + imageRowLength);
-
-        for (let i = 0; i < imageRowLength; i++) {
-            const left = row[i - PNG_BYTES_PER_PIXEL] ?? 0;
-            const up = previousRow[i];
-            const upperLeft = previousRow[i - PNG_BYTES_PER_PIXEL] ?? 0;
-
-            row[i] = filteredRow[i] + predictByte(filterType, left, up, upperLeft);
-        }
-
-        previousRow = row;
-    }
-
-    return pixels;
-}
-
-function predictByte(filterType: number, left: number, up: number, upperLeft: number) {
-    switch (filterType) {
-        case FILTER_TYPE_NONE:
-            return 0;
-
-        case FILTER_TYPE_SUB:
-            return left;
-
-        case FILTER_TYPE_UP:
-            return up;
-
-        case FILTER_TYPE_AVERAGE:
-            return Math.floor((left + up) / 2);
-
-        case FILTER_TYPE_PAETH:
-            return predictPaeth(left, up, upperLeft);
-
-        default:
-            throw new Error(`predictByte: expected a filter type from 0 to 4, received ${filterType}.`);
-    }
-}
-
-function predictPaeth(left: number, up: number, upperLeft: number) {
-    const estimate = left + up - upperLeft;
-
-    const leftDistance = Math.abs(estimate - left);
-    const upDistance = Math.abs(estimate - up);
-    const upperLeftDistance = Math.abs(estimate - upperLeft);
-
-    if (leftDistance <= upDistance && leftDistance <= upperLeftDistance) {
-        return left;
-    }
-
-    if (upDistance <= upperLeftDistance) {
-        return up;
-    }
-
-    return upperLeft;
-}
-
-/**
- * Creates an image with the pixels of the PNG file at the given path.
- *
- * @param path - The path of a PNG file with 8-bit RGBA pixels and without interlacing.
- *
- * @throws Error if the file cannot be read or decoded.
- */
 async function readPNGFile(path: string) {
     const bytes = await readFile(path);
 
     return decodePNG(bytes);
 }
 
-/**
- * Writes the pixels of the given image into a PNG file at the given path.
- *
- * @param path - The path of the file to write.
- * @param image - The image to encode.
- *
- * @throws RangeError if the number of pixel bytes does not match the width and the height of the image.
- *
- * @remarks An existing file at the path is replaced.
- */
 async function writePNGFile(path: string, image: RGBAImage) {
     await writeFile(path, encodePNG(image));
 }
