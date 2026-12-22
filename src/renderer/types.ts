@@ -2,6 +2,8 @@ import type { Geometry } from '../geometry/index.ts';
 
 import type { Material } from '../materials/index.ts';
 
+import type { ToneMapper } from './tone-mapper.ts';
+
 interface RenderBatch {
     index: number;
     geometry: Geometry;
@@ -18,6 +20,7 @@ interface RenderBatchRecord {
 }
 
 interface RenderFramePacket {
+    toneMapper: ToneMapper;
     cameraViewProjectionArray: Float32Array;
     meshCount: number;
     meshWorldMatrixArray: Float32Array;
@@ -26,9 +29,13 @@ interface RenderFramePacket {
 }
 
 interface RenderFrameResources {
+    hdrTextureView: GPUTextureView;
+    hdrTextureBindGroup: GPUBindGroup;
+    depthTextureView: GPUTextureView;
     cameraBindGroup: GPUBindGroup;
     meshBindGroup: GPUBindGroup;
     batchRecords: RenderBatchRecord[];
+    toneMappingRenderPipeline: GPURenderPipeline;
 }
 
 interface RenderFrameDrawList {

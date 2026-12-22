@@ -18,47 +18,49 @@ This plan relies on the module `gpu`.
 
 ## Render view
 
-- [ ] The class `RenderView` with the constructor that accepts a scene and a camera, the getters `scene` and `camera`, and the methods `setScene` and `setCamera`
-- [ ] The enum object `ToneMapper` with the values `PBR_NEUTRAL`, `ACES`, and `AGX` ([0025](../decisions/0025-frozen-enum-objects.md))
-- [ ] The getter `toneMapper` of `RenderView`, which returns `PBR_NEUTRAL` for a new render view
-- [ ] The method `setToneMapper` of `RenderView`, with a `RangeError` for a value that is not a `ToneMapper`
-- [ ] `render(renderView)` in place of `render(scene, camera)`, with the extract phase as the only phase that reads the render view
-- [ ] The exports of `RenderView` and `ToneMapper` in `src/renderer/index.ts` and `src/index.ts`
-- [ ] A render view in the examples `03-renderer`, `04-input`, and `05-controllers`
+- [x] The class `RenderView` with the constructor that accepts a scene and a camera, the getters `scene` and `camera`, and the methods `setScene` and `setCamera`
+- [x] The enum object `ToneMapper` with the values `PBR_NEUTRAL`, `ACES`, and `AGX` ([0025](../decisions/0025-frozen-enum-objects.md))
+- [x] The getter `toneMapper` of `RenderView`, which returns `PBR_NEUTRAL` for a new render view
+- [x] The method `setToneMapper` of `RenderView`, with a `RangeError` for a value that is not a `ToneMapper`
+- [x] `render(renderView)` in place of `render(scene, camera)`, with the extract phase as the only phase that reads the render view
+- [x] The exports of `RenderView` and `ToneMapper` in `src/renderer/index.ts` and `src/index.ts`
+- [x] A render view in the examples `03-renderer`, `04-input`, and `05-controllers`
 
 ## HDR target
 
 - [x] The method `createColorTargetTexture` of `RenderDevice`, which creates a texture of a given size and format into which a pass renders and from which a shader reads
-- [ ] An HDR target of the format `rgba16float` with the size of the canvas, resized at the start of every `render` together with the depth texture
-- [ ] The main pass draws into the HDR target and clears it to the clear color as a linear value
-- [ ] The pipelines of the materials target `rgba16float` ([0036](../decisions/0036-color-and-tone-mapping.md))
+- [x] The depth texture moves from the render phase to the prepare phase, which receives the size of the canvas from `render`
+- [x] An HDR target of the format `rgba16float` with the size of the canvas, owned by the prepare phase and resized together with the depth texture at the start of the prepare phase of every frame
+- [x] The frame resources hold the views of the HDR target and of the depth texture, from which the render phase builds the attachments of its passes
+- [x] The main pass draws into the HDR target and clears it to the clear color as a linear value
+- [x] The pipelines of the materials target `rgba16float` ([0036](../decisions/0036-color-and-tone-mapping.md))
 
 ## Canvas
 
 - [x] The configuration of the canvas context with the preferred format with the suffix `-srgb` in `viewFormats`
 - [x] The getter `preferredCanvasViewFormat` of `RenderDevice`, which returns the preferred canvas format with the suffix `-srgb`
-- [ ] A view of the texture of the canvas in the `-srgb` format on every frame
+- [x] A view of the texture of the canvas in the `-srgb` format on every frame
 
 ## Tone mapping pass
 
-- [ ] The extract phase copies the tone mapper of the render view into the frame packet
-- [ ] The part of shader code that all tone mappers share: a triangle generated from the vertex index and a read of the HDR target with `textureLoad`
-- [ ] A lookup table typed by `ToneMapper` that maps each tone mapper to its complete shader, with the shaders in the file of the table
-- [ ] A pipeline layout of the pass with one bind group that holds the HDR target
-- [ ] The bind group of the HDR target, created again when the HDR target is replaced ([0022](../decisions/0022-render-device-resources.md))
-- [ ] The prepare phase creates the pipeline of a tone mapper when a frame first requires it and retains the pipeline, with the `-srgb` format of the canvas as its target
-- [ ] The render phase encodes the tone mapping pass after the main pass in the same command encoder
+- [x] The extract phase copies the tone mapper of the render view into the frame packet
+- [x] The part of shader code that all tone mappers share: a triangle generated from the vertex index and a read of the HDR target with `textureLoad`
+- [x] A lookup table typed by `ToneMapper` that maps each tone mapper to its complete shader, with the shared part and the shaders in the file of the table
+- [x] A pipeline layout of the pass with one bind group that holds the HDR target
+- [x] The bind group of the HDR target in the frame resources, which the prepare phase creates again when the version of the HDR target changes ([0022](../decisions/0022-render-device-resources.md))
+- [x] The prepare phase creates the pipeline of a tone mapper when a frame first requires it and retains the pipeline, with the `-srgb` format of the canvas as its target, and it places the pipeline of the tone mapper of the frame in the frame resources
+- [x] The render phase encodes the tone mapping pass after the main pass in the same command encoder
 
 ## Tone mappers
 
-- [ ] `PBR_NEUTRAL` after the Khronos PBR Neutral tone mapper
-- [ ] `ACES` after the fit by Stephen Hill
-- [ ] `AGX` after the polynomial approximation by Benjamin Wrensch
+- [x] `PBR_NEUTRAL` after the Khronos PBR Neutral tone mapper
+- [x] `ACES` after the fit by Stephen Hill
+- [x] `AGX` after the polynomial approximation by Benjamin Wrensch
+
+## Shaders
+
+- [ ] An ADR that supersedes [0028](../decisions/0028-materials-and-shaders.md) with the rule of [code-style.md](../code-style.md#shaders) that a WGSL `const` is named in CONSTANT_CASE: the ADR of the metallic-roughness material if it revises 0028, or an ADR of its own otherwise, after which the row `WGSL constants` leaves the open questions of [architecture.md](../architecture.md#open-questions)
 
 ## Out of scope
 
 Multisampling, a frame graph, views into textures, several render views of one canvas, tone mappers that a consumer defines, output to HDR displays, bloom.
-
-## Open questions
-
-- Which phase owns the HDR target and the bind group of the tone mapping pass?

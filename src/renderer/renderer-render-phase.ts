@@ -1,4 +1,4 @@
-import type { RenderDevice, RenderDeviceTexture } from '../gpu/index.ts';
+import type { RenderDevice } from '../gpu/index.ts';
 
 import type { RenderFrameResources, RenderFrameDrawList } from './types.ts';
 
@@ -6,69 +6,75 @@ class RendererRenderPhase {
     #renderDevice: RenderDevice;
     #canvasContext: GPUCanvasContext;
 
-    #colorAttachment: GPURenderPassColorAttachment;
-    #depthTexture: RenderDeviceTexture;
+    #hdrColorAttachment: GPURenderPassColorAttachment;
     #depthStencilAttachment: GPURenderPassDepthStencilAttachment;
-    #renderPassDescriptor: GPURenderPassDescriptor;
+    #mainRenderPassDescriptor: GPURenderPassDescriptor;
 
     #boundVertexBuffers: GPUBuffer[];
+
+    #canvasTextureViewDescriptor: GPUTextureViewDescriptor;
+    #canvasColorAttachment: GPURenderPassColorAttachment;
+    #toneMappingRenderPassDescriptor: GPURenderPassDescriptor;
 
     constructor(renderDevice: RenderDevice, canvasContext: GPUCanvasContext) {
         this.#renderDevice = renderDevice;
         this.#canvasContext = canvasContext;
 
-        const canvasElement = canvasContext.canvas;
-
-        this.#colorAttachment = {
-            // @ts-expect-error TS2322: The texture of the canvas exists only within a frame, which assigns its view.
+        this.#hdrColorAttachment = {
+            // @ts-expect-error TS2322: Each frame assigns the view of the HDR texture from its frame resources.
             view: null,
             clearValue: [1, 1, 1, 1],
             loadOp: 'clear',
             storeOp: 'store',
         };
 
-        this.#depthTexture = renderDevice.createDepthTexture(
-            Math.max(canvasElement.width, 1),
-            Math.max(canvasElement.height, 1),
-        );
-
         this.#depthStencilAttachment = {
-            view: this.#depthTexture.view,
+            // @ts-expect-error TS2322: Each frame assigns the view of the depth texture from its frame resources.
+            view: null,
             depthClearValue: 0,
             depthLoadOp: 'clear',
             depthStoreOp: 'store',
         };
 
-        this.#renderPassDescriptor = {
-            colorAttachments: [this.#colorAttachment],
+        this.#mainRenderPassDescriptor = {
+            colorAttachments: [this.#hdrColorAttachment],
             depthStencilAttachment: this.#depthStencilAttachment,
         };
 
         this.#boundVertexBuffers = [];
+
+        this.#canvasTextureViewDescriptor = { format: renderDevice.preferredCanvasViewFormat };
+
+        this.#canvasColorAttachment = {
+            // @ts-expect-error TS2322: The texture of the canvas exists only within a frame, which assigns its view.
+            view: null,
+            loadOp: 'clear',
+            storeOp: 'store',
+        };
+
+        this.#toneMappingRenderPassDescriptor = {
+            colorAttachments: [this.#canvasColorAttachment],
+        };
     }
 
     execute(frameResources: RenderFrameResources, frameDrawList: RenderFrameDrawList) {
-        const canvasElement = this.#canvasContext.canvas;
-        const canvasTextureView = this.#canvasContext.getCurrentTexture().createView();
-
-        this.#depthTexture.resize(canvasElement.width, canvasElement.height);
-
-        this.#colorAttachment.view = canvasTextureView;
-        this.#depthStencilAttachment.view = this.#depthTexture.view;
-
         const commandEncoder = this.#renderDevice.createCommandEncoder();
 
-        this.#encodeRenderPass(commandEncoder, frameResources, frameDrawList);
+        this.#encodeMainRenderPass(commandEncoder, frameResources, frameDrawList);
+        this.#encodeToneMappingRenderPass(commandEncoder, frameResources);
 
         this.#renderDevice.submitCommandBuffers(commandEncoder.finish());
     }
 
-    #encodeRenderPass(
+    #encodeMainRenderPass(
         commandEncoder: GPUCommandEncoder,
         frameResources: RenderFrameResources,
         frameDrawList: RenderFrameDrawList,
     ) {
-        const renderPass = commandEncoder.beginRenderPass(this.#renderPassDescriptor);
+        this.#hdrColorAttachment.view = frameResources.hdrTextureView;
+        this.#depthStencilAttachment.view = frameResources.depthTextureView;
+
+        const renderPass = commandEncoder.beginRenderPass(this.#mainRenderPassDescriptor);
 
         renderPass.setBindGroup(0, frameResources.cameraBindGroup);
         renderPass.setBindGroup(1, frameResources.meshBindGroup);
@@ -114,6 +120,20 @@ class RendererRenderPhase {
                 renderPass.drawIndexed(batchRecord.drawCount, 1, 0, 0, meshIndex);
             }
         }
+
+        renderPass.end();
+    }
+
+    #encodeToneMappingRenderPass(commandEncoder: GPUCommandEncoder, frameResources: RenderFrameResources) {
+        const canvasTexture = this.#canvasContext.getCurrentTexture();
+
+        this.#canvasColorAttachment.view = canvasTexture.createView(this.#canvasTextureViewDescriptor);
+
+        const renderPass = commandEncoder.beginRenderPass(this.#toneMappingRenderPassDescriptor);
+
+        renderPass.setBindGroup(0, frameResources.hdrTextureBindGroup);
+        renderPass.setPipeline(frameResources.toneMappingRenderPipeline);
+        renderPass.draw(3);
 
         renderPass.end();
     }

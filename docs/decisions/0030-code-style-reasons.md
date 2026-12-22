@@ -5,7 +5,7 @@
 
 ## Context
 
-The code style and the API conventions state their rules without reasons ([CONTRIBUTING.md](../../CONTRIBUTING.md#documentation)). Several rules of the code style are not obvious without a reason, and no other ADR records it. This ADR records those reasons and changes no rule.
+The code style and the API conventions state their rules without reasons ([writing-style.md](../writing-style.md#documents)). Several rules of the code style are not obvious without a reason, and no other ADR records it. This ADR records those reasons and changes no rule.
 
 It builds on the following decisions:
 

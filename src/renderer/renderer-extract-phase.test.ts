@@ -11,7 +11,9 @@ import { NormalMaterial, type Material } from '../materials/index.ts';
 
 import { Mesh } from '../meshes/index.ts';
 
+import { RenderView } from './render-view.ts';
 import { RendererExtractPhase } from './renderer-extract-phase.ts';
+import { ToneMapper } from './tone-mapper.ts';
 
 import { assertArrayClose } from '../testing/index.ts';
 
@@ -54,13 +56,45 @@ describe('RendererExtractPhase', () => {
             const scene = new Scene();
             const camera = appendCamera(scene);
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             scene.update(0);
 
-            const framePacketA = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
-            const framePacketB = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacketA = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+            const framePacketB = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacketA, framePacketB);
+        });
+
+        it('copies the tone mapper of the render view into the frame packet', () => {
+            const scene = new Scene();
+            const camera = appendCamera(scene);
+            const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
+
+            renderView.setToneMapper(ToneMapper.AGX);
+            scene.update(0);
+
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+
+            assert.equal(framePacket.toneMapper, ToneMapper.AGX);
+        });
+
+        it('reads the tone mapper that the render view holds at the time of the call', () => {
+            const scene = new Scene();
+            const camera = appendCamera(scene);
+            const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
+
+            renderView.setToneMapper(ToneMapper.ACES);
+            scene.update(0);
+
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+            renderView.setToneMapper(ToneMapper.AGX);
+
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+
+            assert.equal(framePacket.toneMapper, ToneMapper.AGX);
         });
 
         it('writes the view-projection matrix of the camera for the given aspect ratio', () => {
@@ -68,13 +102,14 @@ describe('RendererExtractPhase', () => {
             const camera = createCamera();
             const cameraNode = new SceneNode();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             cameraNode.transform.position.set(4, 0, 0);
             cameraNode.addComponent(camera);
             scene.root.addChild(cameraNode);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assertArrayClose(framePacket.cameraViewProjectionArray, [
                 0.5, 0, 0, 0,
@@ -84,25 +119,73 @@ describe('RendererExtractPhase', () => {
             ]);
         });
 
+        it('reads the camera that the render view holds at the time of the call', () => {
+            const scene = new Scene();
+            const cameraA = appendCamera(scene);
+            const cameraB = createCamera();
+            const cameraBNode = new SceneNode();
+            const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, cameraA);
+
+            cameraBNode.transform.position.set(4, 0, 0);
+            cameraBNode.addComponent(cameraB);
+            scene.root.addChild(cameraBNode);
+            scene.update(0);
+
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+            renderView.setCamera(cameraB);
+
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+
+            assertArrayClose(framePacket.cameraViewProjectionArray, [
+                0.5, 0, 0, 0,
+                0, 1, 0, 0,
+                0, 0, 0.5, -1,
+                -2, 0, 1.5, 0,
+            ]);
+        });
+
+        it('reads the scene that the render view holds at the time of the call', () => {
+            const sceneA = new Scene();
+            const sceneB = new Scene();
+            const camera = appendCamera(sceneA);
+            const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(sceneA, camera);
+
+            appendMesh(sceneB.root, new Geometry(), new NormalMaterial());
+            appendMesh(sceneB.root, new Geometry(), new NormalMaterial());
+            sceneA.update(0);
+            sceneB.update(0);
+
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+            renderView.setScene(sceneB);
+
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+
+            assert.equal(framePacket.meshCount, 2);
+        });
+
         it('throws an Error for a camera that is not attached to a node', () => {
             const scene = new Scene();
             const camera = createCamera();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             scene.update(0);
 
-            assert.throws(() => extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO), Error);
+            assert.throws(() => extractPhase.execute(renderView, CANVAS_ASPECT_RATIO), Error);
         });
 
         it('reports no meshes and no batches for a scene without meshes', () => {
             const scene = new Scene();
             const camera = appendCamera(scene);
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             scene.root.addChild(new SceneNode());
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshCount, 0);
             assert.equal(framePacket.batches.length, 0);
@@ -115,13 +198,14 @@ describe('RendererExtractPhase', () => {
             const material = new NormalMaterial();
             const emptyNode = new SceneNode();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             scene.root.addChild(emptyNode);
             appendMesh(scene.root, geometry, material);
             appendMesh(emptyNode, geometry, material);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshCount, 2);
         });
@@ -132,6 +216,7 @@ describe('RendererExtractPhase', () => {
             const geometry = new Geometry();
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             const parentNode = appendMesh(scene.root, geometry, material);
             const childNode = appendMesh(parentNode, geometry, material);
@@ -140,7 +225,7 @@ describe('RendererExtractPhase', () => {
             childNode.transform.position.set(10, 20, 30);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assertArrayClose(framePacket.meshWorldMatrixArray.subarray(0, 32), [
                 1, 0, 0, 0,
@@ -159,13 +244,14 @@ describe('RendererExtractPhase', () => {
             const scene = new Scene();
             const camera = appendCamera(scene);
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             const meshNode = appendMesh(scene.root, new Geometry(), new NormalMaterial());
 
             meshNode.transform.position.set(0.1, 0, 0);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshWorldMatrixArray[12], Math.fround(0.1));
         });
@@ -176,6 +262,7 @@ describe('RendererExtractPhase', () => {
             const geometry = new Geometry();
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             const meshCount = 300;
 
@@ -187,7 +274,7 @@ describe('RendererExtractPhase', () => {
 
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshCount, meshCount);
             assert.equal(framePacket.meshWorldMatrixArray[12], 1);
@@ -200,13 +287,14 @@ describe('RendererExtractPhase', () => {
             const geometry = new Geometry();
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.batches.length, 1);
             assert.equal(framePacket.batches[0].geometry, geometry);
@@ -222,6 +310,7 @@ describe('RendererExtractPhase', () => {
             const materialA = new NormalMaterial();
             const materialB = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             appendMesh(scene.root, geometryA, materialA);
             appendMesh(scene.root, geometryB, materialA);
@@ -229,7 +318,7 @@ describe('RendererExtractPhase', () => {
             appendMesh(scene.root, geometryB, materialA);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.batches.length, 3);
             assert.equal(framePacket.batches[1].geometry, geometryB);
@@ -244,13 +333,14 @@ describe('RendererExtractPhase', () => {
             const camera = appendCamera(scene);
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             appendMesh(scene.root, new Geometry(), material);
             appendMesh(scene.root, new Geometry(), material);
             appendMesh(scene.root, new Geometry(), material);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.deepEqual(framePacket.batches.map((batch) => batch.index), [0, 1, 2]);
         });
@@ -261,14 +351,15 @@ describe('RendererExtractPhase', () => {
             const geometry = new Geometry();
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             appendMesh(scene.root, geometry, material);
             appendMesh(scene.root, geometry, material);
             scene.update(0);
 
-            extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshCount, 2);
             assert.equal(framePacket.batches.length, 1);
@@ -281,12 +372,13 @@ describe('RendererExtractPhase', () => {
             const scene = new Scene();
             const camera = appendCamera(scene);
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             appendMesh(scene.root, new Geometry(), new NormalMaterial());
             scene.update(0);
 
-            const batchA = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO).batches[0];
-            const batchB = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO).batches[0];
+            const batchA = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO).batches[0];
+            const batchB = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO).batches[0];
 
             assert.equal(batchA, batchB);
         });
@@ -298,18 +390,19 @@ describe('RendererExtractPhase', () => {
             const geometryB = new Geometry();
             const material = new NormalMaterial();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             const meshNodeA = appendMesh(scene.root, geometryA, material);
 
             appendMesh(scene.root, geometryB, material);
             scene.update(0);
 
-            extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             scene.root.removeChild(meshNodeA);
             scene.update(0);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.meshCount, 1);
             assert.equal(framePacket.batches.length, 1);
@@ -327,16 +420,17 @@ describe('RendererExtractPhase', () => {
             const mesh = new Mesh(geometryA, material);
             const meshNode = new SceneNode();
             const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
 
             meshNode.addComponent(mesh);
             scene.root.addChild(meshNode);
             scene.update(0);
 
-            extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             mesh.setGeometry(geometryB);
 
-            const framePacket = extractPhase.execute(scene, camera, CANVAS_ASPECT_RATIO);
+            const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
 
             assert.equal(framePacket.batches.length, 1);
             assert.equal(framePacket.batches[0].geometry, geometryB);

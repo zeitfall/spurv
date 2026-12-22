@@ -10,6 +10,9 @@ import type { Material } from '../materials/index.ts';
 
 import { Mesh } from '../meshes/index.ts';
 
+import { ToneMapper } from './tone-mapper.ts';
+
+import type { RenderView } from './render-view.ts';
 import type { RenderBatch, RenderFramePacket } from './types.ts';
 
 const DEFAULT_MESH_COUNT = 64;
@@ -25,6 +28,7 @@ class RendererExtractPhase {
 
         this.#frameIndex = 0;
         this.#framePacket = {
+            toneMapper: ToneMapper.PBR_NEUTRAL,
             cameraViewProjectionArray: new Float32Array(16),
             meshCount: 0,
             meshWorldMatrixArray: new Float32Array(16 * DEFAULT_MESH_COUNT),
@@ -33,11 +37,16 @@ class RendererExtractPhase {
         };
     }
 
-    execute(scene: Scene, camera: Camera, canvasAspectRatio: number) {
-        this.#updateCameraPart(camera, canvasAspectRatio);
-        this.#updateScenePart(scene);
+    execute(renderView: RenderView, canvasAspectRatio: number) {
+        this.#updateRenderViewPart(renderView);
+        this.#updateCameraPart(renderView.camera, canvasAspectRatio);
+        this.#updateScenePart(renderView.scene);
 
         return this.#framePacket;
+    }
+
+    #updateRenderViewPart(renderView: RenderView) {
+        this.#framePacket.toneMapper = renderView.toneMapper;
     }
 
     #updateCameraPart(camera: Camera, canvasAspectRatio: number) {

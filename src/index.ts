@@ -3,6 +3,7 @@ export {
     Vector3,
     Quaternion,
     Matrix4,
+    Color,
     degreesToRadians,
     radiansToDegrees,
     clamp,
@@ -81,10 +82,24 @@ export {
     VertexFormat,
 } from './geometry/index.ts';
 
+export {
+    Light,
+    LightSource,
+    AmbientLightSource,
+    DirectionalLightSource,
+    PointLightSource,
+    SpotLightSource,
+    SpotLightHousing,
+} from './lights/index.ts';
+
 export type { ShaderDescriptor } from './shaders/index.ts';
 
 export { Material, NormalMaterial } from './materials/index.ts';
 
 export { Mesh } from './meshes/index.ts';
 
-export { Renderer } from './renderer/index.ts';
+export {
+    RenderView,
+    Renderer,
+    ToneMapper,
+} from './renderer/index.ts';

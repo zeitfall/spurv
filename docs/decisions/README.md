@@ -1,16 +1,18 @@
 # Architecture Decision Records
 
-Format: [Michael Nygard, 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
+An architecture decision record (ADR) states one decision of the project together with its reasons. The format of an ADR follows [Michael Nygard, 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions). The text of an ADR follows [writing-style.md](../writing-style.md).
 
-Each ADR is stored in a file named `NNNN-kebab-title.md`, and a number is never reused. An ADR starts as `Proposed` and then becomes either `Accepted` or `Rejected`; an Accepted ADR may later become `Superseded by NNNN` or `Deprecated`.
+Each ADR is stored in a file named `NNNN-kebab-title.md`. A number is never reused. An ADR starts as `Proposed` and then becomes either `Accepted` or `Rejected`. An `Accepted` ADR can later become `Superseded by NNNN` or `Deprecated`.
 
-An ADR is required to change the set of modules, their layers, the import rules, or the toolchain, as well as to change any rule that an existing ADR states. By contrast, no ADR is needed for a change to the code style, the API conventions, or the architecture document that contradicts no ADR, nor for the creation of a module that the architecture document already plans.
+A change to the set of modules, the layers, the import rules, or the toolchain requires an ADR. A change to a rule that an existing ADR states also requires an ADR. By contrast, a change to the code style, the API conventions, or the architecture document requires no ADR when the change contradicts no ADR. A module that the architecture document already plans is created without an ADR.
 
-Once merged into `main`, an Accepted ADR is immutable. Only its Status line may change, together with editorial corrections that preserve its meaning, such as fixes to typos, links, or characters. A decision that changes is therefore recorded in a new ADR, which supersedes the old one.
+After an `Accepted` ADR is merged into `main`, the ADR is immutable. Only its Status line can change after the merge. An editorial correction that preserves the meaning, such as a correction of a typo, a link, or a character, is also allowed. A decision that changes is therefore recorded in a new ADR, which supersedes the old one.
 
-An Accepted ADR builds only on decisions that are themselves Accepted, although it may refer to superseded ADRs as history.
+An `Accepted` ADR builds only on `Accepted` ADRs, although it can refer to superseded ADRs as history.
 
 ## Template
+
+Each ADR follows this template. The list after the template states the rules of each part.
 
 ```markdown
 # NNNN. Title
@@ -28,19 +30,21 @@ The statements of the decision, followed by the rejected alternatives.
 
 ## Consequences
 
-The effects of the decision that a reader would not expect.
+The effects of the decision that a reader does not expect.
 ```
 
 An ADR is as short as its decision allows.
 
-- **Context** states the question in a few sentences. Each decision that the ADR builds on is listed as a link, followed by its topic and by the fact that is taken from it, so that the reader does not have to open it.
-- **Decision** states what is decided as a list of short statements, grouped under subheadings when it covers several topics. A reason accompanies a statement only where the statement is not obvious without it.
-- **Rejected alternatives** is the last subsection of the decision. It lists only the alternatives that were seriously considered, each with its strongest reason.
-- **Consequences** lists only the effects that a reader would not expect, together with the questions that the ADR resolves and the decisions that it defers.
+- **Context** states the question in a few sentences. It then lists each ADR that the decision builds on. A list item starts with the label "[NNNN](...), <topic>:" and states the fact that the decision takes from that ADR. So the reader does not have to open the linked ADR.
+- **Decision** states the decision as a list of short statements. Subheadings group the statements when the decision covers several topics. A reason accompanies a statement only when the statement is not obvious without it.
+- **Rejected alternatives** is the last subsection of **Decision**. It lists only the alternatives that were seriously considered. Each list item names an alternative in its label and states the strongest reason against that alternative first. Further reasons can follow.
+- **Consequences** lists only the effects that a reader does not expect. It also lists the questions that the ADR resolves and the decisions that it defers.
 
-Every list item is a complete sentence under the documentation rules of [CONTRIBUTING.md](../../CONTRIBUTING.md#documentation).
+Apart from its label, every list item of an ADR holds complete sentences.
 
 ## Index
+
+The index lists the number, the title, and the status of each ADR.
 
 | ADR                                            | Title                                 | Status             |
 | ---------------------------------------------- | ------------------------------------- | ------------------ |
@@ -83,3 +87,5 @@ Every list item is a complete sentence under the documentation rules of [CONTRIB
 | [0037](0037-golden-image-tests.md)             | Golden image tests                    | Proposed           |
 | [0038](0038-renderer-and-render-views.md)      | Renderer and render views             | Proposed           |
 | [0039](0039-module-boundaries-and-layers.md)   | Module boundaries and layers          | Proposed           |
+| [0040](0040-lights.md)                         | Lights                                | Proposed           |
+| [0041](0041-color.md)                          | Color                                 | Proposed           |

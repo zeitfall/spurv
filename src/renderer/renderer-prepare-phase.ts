@@ -1,4 +1,8 @@
-import type { RenderDevice, RenderDeviceBuffer } from '../gpu/index.ts';
+import type {
+    RenderDevice,
+    RenderDeviceBuffer,
+    RenderDeviceTexture,
+} from '../gpu/index.ts';
 
 import {
     getGeometryIndexArray,
@@ -10,6 +14,10 @@ import {
 
 import { getVertexAttributeShaderLocation, type ShaderDescriptor } from '../shaders/index.ts';
 
+import { getToneMapperShader } from './tone-mapper-shaders.ts';
+
+import type { ToneMapper } from './tone-mapper.ts';
+
 import type {
     RenderBatch,
     RenderBatchRecord,
@@ -17,15 +25,23 @@ import type {
     RenderFrameResources,
 } from './types.ts';
 
+const HDR_TEXTURE_FORMAT = 'rgba16float';
+
+const DEFAULT_MESH_COUNT = 64;
+
 interface RendererPreparePhaseBufferRecord {
     buffer: RenderDeviceBuffer;
     sourceVersion: number;
 }
 
-const DEFAULT_MESH_COUNT = 64;
-
 class RendererPreparePhase {
     #renderDevice: RenderDevice;
+
+    #hdrTexture: RenderDeviceTexture;
+    #hdrTextureVersion: number;
+    #hdrTextureBindGroupLayout: GPUBindGroupLayout;
+
+    #depthTexture: RenderDeviceTexture;
 
     #cameraUniformBuffer: RenderDeviceBuffer;
     #cameraBindGroupLayout: GPUBindGroupLayout;
@@ -44,10 +60,37 @@ class RendererPreparePhase {
 
     #batchRecords: WeakMap<RenderBatch, RenderBatchRecord>;
 
+    #toneMappingRenderPipelineLayout: GPUPipelineLayout;
+    #toneMappingRenderPipelines: Map<ToneMapper, GPURenderPipeline>;
+
     #frameResources: RenderFrameResources;
 
     constructor(renderDevice: RenderDevice) {
         this.#renderDevice = renderDevice;
+
+        this.#hdrTexture = renderDevice.createColorTargetTexture(1, 1, HDR_TEXTURE_FORMAT);
+        this.#hdrTextureVersion = this.#hdrTexture.version;
+        this.#hdrTextureBindGroupLayout = renderDevice.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    texture: { sampleType: 'unfilterable-float', viewDimension: '2d' },
+                },
+            ],
+        });
+
+        const hdrTextureBindGroup = renderDevice.createBindGroup({
+            layout: this.#hdrTextureBindGroupLayout,
+            entries: [
+                {
+                    binding: 0,
+                    resource: this.#hdrTexture.view,
+                },
+            ],
+        });
+
+        this.#depthTexture = renderDevice.createDepthTexture(1, 1);
 
         this.#cameraUniformBuffer = renderDevice.createUniformBuffer(16 * Float32Array.BYTES_PER_ELEMENT);
         this.#cameraBindGroupLayout = renderDevice.createBindGroupLayout({
@@ -104,19 +147,56 @@ class RendererPreparePhase {
 
         this.#batchRecords = new WeakMap();
 
+        this.#toneMappingRenderPipelineLayout = renderDevice.createPipelineLayout({
+            bindGroupLayouts: [this.#hdrTextureBindGroupLayout],
+        });
+        this.#toneMappingRenderPipelines = new Map();
+
         this.#frameResources = {
+            hdrTextureView: this.#hdrTexture.view,
+            hdrTextureBindGroup,
+            depthTextureView: this.#depthTexture.view,
             cameraBindGroup,
             meshBindGroup,
             batchRecords: [],
+            // @ts-expect-error TS2322: The first frame assigns the pipeline of its tone mapper.
+            toneMappingRenderPipeline: null,
         };
     }
 
-    execute(framePacket: RenderFramePacket) {
+    execute(framePacket: RenderFramePacket, canvasWidth: number, canvasHeight: number) {
+        this.#prepareHDRTextureResources(canvasWidth, canvasHeight);
+        this.#prepareDepthTextureResources(canvasWidth, canvasHeight);
         this.#prepareCameraResources(framePacket);
         this.#prepareMeshResources(framePacket);
         this.#prepareBatchRecords(framePacket);
+        this.#prepareToneMappingResources(framePacket);
 
         return this.#frameResources;
+    }
+
+    #prepareHDRTextureResources(canvasWidth: number, canvasHeight: number) {
+        this.#hdrTexture.resize(canvasWidth, canvasHeight);
+        this.#frameResources.hdrTextureView = this.#hdrTexture.view;
+
+        if (this.#hdrTextureVersion !== this.#hdrTexture.version) {
+            this.#hdrTextureVersion = this.#hdrTexture.version;
+
+            this.#frameResources.hdrTextureBindGroup = this.#renderDevice.createBindGroup({
+                layout: this.#hdrTextureBindGroupLayout,
+                entries: [
+                    {
+                        binding: 0,
+                        resource: this.#hdrTexture.view,
+                    },
+                ],
+            });
+        }
+    }
+
+    #prepareDepthTextureResources(canvasWidth: number, canvasHeight: number) {
+        this.#depthTexture.resize(canvasWidth, canvasHeight);
+        this.#frameResources.depthTextureView = this.#depthTexture.view;
     }
 
     #prepareCameraResources(framePacket: RenderFramePacket) {
@@ -300,7 +380,7 @@ class RendererPreparePhase {
             fragment: {
                 module: shaderModule,
                 entryPoint: batch.material.shader.fragmentStageEntryPoint,
-                targets: [{ format: this.#renderDevice.preferredCanvasFormat }],
+                targets: [{ format: HDR_TEXTURE_FORMAT }],
             },
             primitive: {
                 topology: 'triangle-list',
@@ -355,6 +435,40 @@ class RendererPreparePhase {
         }
 
         return batchRecord;
+    }
+
+    #prepareToneMappingResources(framePacket: RenderFramePacket) {
+        this.#frameResources.toneMappingRenderPipeline = this.#getOrCreateToneMappingRenderPipeline(
+            framePacket.toneMapper,
+        );
+    }
+
+    #getOrCreateToneMappingRenderPipeline(toneMapper: ToneMapper) {
+        let renderPipeline = this.#toneMappingRenderPipelines.get(toneMapper) ?? null;
+
+        if (renderPipeline !== null) {
+            return renderPipeline;
+        }
+
+        const shader = getToneMapperShader(toneMapper);
+        const shaderModule = this.#renderDevice.createShaderModule(shader.code);
+
+        renderPipeline = this.#renderDevice.createRenderPipeline({
+            layout: this.#toneMappingRenderPipelineLayout,
+            vertex: {
+                module: shaderModule,
+                entryPoint: shader.vertexStageEntryPoint,
+            },
+            fragment: {
+                module: shaderModule,
+                entryPoint: shader.fragmentStageEntryPoint,
+                targets: [{ format: this.#renderDevice.preferredCanvasViewFormat }],
+            },
+        });
+
+        this.#toneMappingRenderPipelines.set(toneMapper, renderPipeline);
+
+        return renderPipeline;
     }
 }
 
