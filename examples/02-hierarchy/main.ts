@@ -30,6 +30,8 @@ const CUBE_COUNT = 3;
 
 const DEPTH_TEXTURE_FORMAT = 'depth32float';
 
+// Device ---------------------------------------------------------------------
+
 const gpu = navigator.gpu;
 const gpuDevice = await initGPUDevice(gpu);
 const gpuPreferredCanvasFormat = gpu.getPreferredCanvasFormat();
@@ -41,6 +43,22 @@ gpuDevice.addEventListener('uncapturederror', (event) => {
 gpuDevice.lost.then((info) => {
     console.error(info.message);
 });
+
+async function initGPUDevice(gpu: GPU) {
+    if (gpu === undefined) {
+        throw new Error('initGPUDevice: expected navigator.gpu, received undefined.');
+    }
+
+    const adapter = await gpu.requestAdapter();
+
+    if (adapter === null) {
+        throw new Error('initGPUDevice: expected a GPU adapter, received null.');
+    }
+
+    return adapter.requestDevice();
+}
+
+// Canvas ---------------------------------------------------------------------
 
 const canvasElement = document.querySelector('canvas') as HTMLCanvasElement;
 const canvasContext = canvasElement.getContext('webgpu') as GPUCanvasContext;
@@ -78,6 +96,16 @@ const canvasResizeObserver = new ResizeObserver((entries) => {
 
 canvasResizeObserver.observe(canvasElement);
 
+function createDepthStencilTexture(width: number, height: number) {
+    return gpuDevice.createTexture({
+        size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        format: DEPTH_TEXTURE_FORMAT,
+    });
+}
+
+// Scene ----------------------------------------------------------------------
+
 const scene = new Scene();
 
 const camera = new SceneNode();
@@ -107,6 +135,8 @@ cubeBCenter.transform.position.set(4, 0, 0);
 
 cubeC.transform.position.set(1.5, 0, 0);
 cubeC.transform.scale.set(0.5, 0.5, 0.5);
+
+// Cube -----------------------------------------------------------------------
 
 const cubeVertices = new Float32Array([
     0.5, 0.5, 0.5, 1, 0, 0, 0, 0,
@@ -179,6 +209,8 @@ const cubeWorldMatricesBuffer = gpuDevice.createBuffer({
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 });
 
+// Camera ---------------------------------------------------------------------
+
 const cameraViewMatrix = new Matrix4();
 const cameraViewProjectionMatrix = new Matrix4();
 const cameraViewProjectionArray = new Float32Array(16);
@@ -187,6 +219,8 @@ const cameraViewProjectionBuffer = gpuDevice.createBuffer({
     size: cameraViewProjectionArray.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 });
+
+// Render pipeline ------------------------------------------------------------
 
 const renderShaderModule = gpuDevice.createShaderModule({
     code: `
@@ -278,6 +312,8 @@ const renderBindGroup = gpuDevice.createBindGroup({
     ],
 });
 
+// Render bundle --------------------------------------------------------------
+
 const renderBundleEncoder = gpuDevice.createRenderBundleEncoder({
     colorFormats: [gpuPreferredCanvasFormat],
     depthStencilFormat: DEPTH_TEXTURE_FORMAT,
@@ -290,6 +326,8 @@ renderBundleEncoder.setIndexBuffer(cubeIndexBuffer, 'uint16');
 renderBundleEncoder.drawIndexed(cubeIndices.length, CUBE_COUNT);
 
 const renderBundle = renderBundleEncoder.finish();
+
+// Render pass ----------------------------------------------------------------
 
 const renderColorAttachment: GPURenderPassColorAttachment = {
     // @ts-expect-error TS2322: Type 'undefined' is not assignable to type 'GPUTexture | GPUTextureView'.
@@ -311,6 +349,8 @@ const renderPassDescriptor: GPURenderPassDescriptor = {
     colorAttachments: [renderColorAttachment],
     depthStencilAttachment: renderDepthStencilAttachment,
 };
+
+// Frame ----------------------------------------------------------------------
 
 requestAnimationFrame(renderFrame);
 
@@ -353,26 +393,4 @@ function renderFrame(elapsedTime: number) {
     gpuDevice.queue.submit([commandEncoder.finish()]);
 
     requestAnimationFrame(renderFrame);
-}
-
-async function initGPUDevice(gpu: GPU) {
-    if (gpu === undefined) {
-        throw new Error('initGPUDevice: expected navigator.gpu, received undefined.');
-    }
-
-    const adapter = await gpu.requestAdapter();
-
-    if (adapter === null) {
-        throw new Error('initGPUDevice: expected a GPU adapter, received null.');
-    }
-
-    return adapter.requestDevice();
-}
-
-function createDepthStencilTexture(width: number, height: number) {
-    return gpuDevice.createTexture({
-        size: [width, height],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT,
-        format: DEPTH_TEXTURE_FORMAT,
-    });
 }

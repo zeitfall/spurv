@@ -32,6 +32,7 @@ import {
     VertexFormat,
     NormalMaterial,
     Mesh,
+    RenderView,
     Renderer,
 } from 'spurv';
 
@@ -288,6 +289,8 @@ scene.root
 
 // Renderer -------------------------------------------------------------------
 
+const renderView = new RenderView(scene, camera);
+
 const renderer = await Renderer.create(canvasElement);
 
 const canvasResizeObserver = new ResizeObserver((entries) => {
@@ -328,7 +331,7 @@ function renderFrame(elapsedTime: number) {
 
     scene.update(elapsedTimeInSeconds);
 
-    renderer.render(scene, camera);
+    renderer.render(renderView);
 
     requestAnimationFrame(renderFrame);
 }

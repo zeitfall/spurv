@@ -12,6 +12,7 @@ import {
     VertexFormat,
     NormalMaterial,
     Mesh,
+    RenderView,
     Renderer,
 } from 'spurv';
 
@@ -34,7 +35,11 @@ const CUBE_C_SPIN_SPEED = 4;
 const CUBE_C_ORBIT_AXIS = Object.freeze(new Vector3(0.5, 1, 0).normalize());
 const CUBE_C_ORBIT_SPEED = -2.5;
 
+// Canvas ---------------------------------------------------------------------
+
 const canvasElement = document.querySelector('canvas') as HTMLCanvasElement;
+
+// Cube -----------------------------------------------------------------------
 
 const cubePositionAttribute = new VertexAttribute([
     0.5, 0.5, 0.5,
@@ -116,6 +121,8 @@ const cubeGeometry = new Geometry()
 
 const cubeMaterial = new NormalMaterial();
 
+// Cube hierarchy -------------------------------------------------------------
+
 const cubeA = new SceneNode();
 
 cubeA.transform.scale.set(2, 2, 2);
@@ -140,11 +147,7 @@ cubeCOrbit.addChild(cubeC);
 
 cubeBAxis.addChild(cubeCOrbit);
 
-const scene = new Scene();
-
-scene.root
-    .addChild(cubeA)
-    .addChild(cubeBOrbit);
+// Camera ---------------------------------------------------------------------
 
 const camera = new Camera(new PerspectiveProjection(
     CAMERA_FIELD_OF_VIEW,
@@ -158,7 +161,18 @@ cameraNode.addComponent(camera);
 cameraNode.transform.position.set(0, 8, 8);
 cameraNode.transform.rotation.setFromAxisAngle(CAMERA_PITCH_AXIS, CAMERA_PITCH_ANGLE);
 
-scene.root.addChild(cameraNode);
+// Scene ----------------------------------------------------------------------
+
+const scene = new Scene();
+
+scene.root
+    .addChild(cubeA)
+    .addChild(cubeBOrbit)
+    .addChild(cameraNode);
+
+// Renderer -------------------------------------------------------------------
+
+const renderView = new RenderView(scene, camera);
 
 const renderer = await Renderer.create(canvasElement);
 
@@ -185,6 +199,8 @@ const canvasResizeObserver = new ResizeObserver((entries) => {
 
 canvasResizeObserver.observe(canvasElement);
 
+// Frame ----------------------------------------------------------------------
+
 requestAnimationFrame(renderFrame);
 
 function renderFrame(elapsedTime: number) {
@@ -198,7 +214,7 @@ function renderFrame(elapsedTime: number) {
 
     scene.update(elapsedTimeInSeconds);
 
-    renderer.render(scene, camera);
+    renderer.render(renderView);
 
     requestAnimationFrame(renderFrame);
 }

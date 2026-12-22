@@ -16,7 +16,7 @@ Two terms are used throughout the document:
 - Code is indented with 4 spaces, and JSON and YAML with 2.
 - A line is at most 120 characters long. URLs and string literals that cannot be split are exempt.
 - Files are encoded in UTF-8 with LF line endings, end with a newline, and carry no trailing whitespace.
-- Only ASCII characters are used ([CONTRIBUTING.md](../CONTRIBUTING.md#documentation)).
+- Only ASCII characters are used ([writing-style.md](writing-style.md#characters)).
 
 These settings are declared in `.editorconfig`.
 
@@ -119,6 +119,8 @@ const _point2A = new Point2();
 
 export { Point2 };
 ```
+
+The top-level code of an example is divided into parts by responsibility. Each part opens with a divider that names the part and that is padded with hyphens as the dividers of methods are ([Method order](#method-order)). The imports and the module constants precede the first part. A function is placed in the part whose responsibility it implements, and a part may consist of functions alone.
 
 ### Imports
 
@@ -464,6 +466,7 @@ Every name is spelled with full words: `position`, `direction`, `index`. The onl
 - the loop counters `i`, `j`, and `k`;
 - `id`;
 - `min` and `max`, either alone or within a compound identifier such as `minDepth`;
+- the names of the functions of the built-in `Math` object, such as `sin`, `cos`, and `sqrt`, within a compound identifier that names a value of such a function, such as `sinHalfAngle`;
 - the acronyms and domain terms listed in [api-conventions.md](api-conventions.md#vocabulary).
 
 Code that implements a mathematical formula, outside of tests, may name its local variables after the notation of that formula: `ax`, `k0`, `c00`. This notation takes precedence over the shared-prefix grouping of [Layout](#layout), and a quantity keeps the same name throughout its module.
@@ -508,7 +511,7 @@ Only the following comments are permitted:
 - The reason for a compiler directive or an `any`, as in `// @ts-expect-error TS2542: ArrayLike<number> is read-only.`
 - `// TODO: <description>`.
 - The reason why code is deliberately duplicated from another member, as in `// Inlined from methodA: the result reuses variableA.`
-- Group dividers ([Method order](#method-order)), which in an example also separate the parts of its top-level code.
+- Group dividers ([Method order](#method-order)) and the dividers of the parts of an example ([File structure](#file-structure)).
 
 ### TSDoc
 
@@ -520,7 +523,7 @@ A comment opens with one sentence that states what the declaration does. The sen
 - It contains no formulas, symbols, or notation, no citations ([references.md](references.md)), and no implementation details.
 - It describes what the caller gains and never how the result is computed.
 - Outside a mathematical module, it assumes no knowledge of the underlying mathematics or of the internals of the library.
-- Its register follows [CONTRIBUTING.md](../CONTRIBUTING.md#documentation): formal, declarative, in the third person and the present tense.
+- Its register follows [writing-style.md](writing-style.md#register): formal, declarative, in the third person and the present tense.
 
 The tags follow these rules:
 
@@ -736,7 +739,7 @@ Shader code is WGSL that is kept in template literals.
 ### Files
 
 - Shader code is a module constant, and it is indented by one level inside its template literal.
-- A part that several shaders share is a constant whose name ends in `_SHADER_CODE`. It lives in a file of its own that is named after it: `PART_A_SHADER_CODE` lives in `part-a-shader-code.ts`.
+- A part that several shaders share is a constant whose name ends in `_SHADER_CODE`. A part that the shaders of several files share lives in a file of its own that is named after it: `PART_A_SHADER_CODE` lives in `part-a-shader-code.ts`. A part that only the shaders of one file share precedes the code of the first of them.
 - A complete shader is a frozen object whose name ends in `_SHADER`. It serves one class and lives in the file of that class, after the class. A set of complete shaders that a lookup table selects by the value of an enum object lives in the file of that table, before the table.
 - The code of a complete shader is a constant whose name is the name of the shader followed by `_CODE`. The code directly precedes the shader, and a constant that only the code interpolates directly precedes the code.
 - A shader includes a part through an interpolation at the beginning of its code.
@@ -744,7 +747,7 @@ Shader code is WGSL that is kept in template literals.
 
 ### Naming
 
-- Identifiers follow [Naming](#naming): a structure is written in PascalCase, and every other identifier in camelCase and in full words.
+- Identifiers follow [Naming](#naming) and are written in full words: a structure in PascalCase, a value declared with `const` in CONSTANT_CASE, and every other identifier in camelCase.
 - The names that WGSL predeclares remain as they are. A predeclared alias is used in place of its generic form: `vec3f` stands for `vec3<f32>`.
 - The entry points are named `vertexStage` and `fragmentStage`.
 - The structures of the inputs and outputs of an entry point are named after the stage: `VertexStageInput`, `VertexStageOutput`.

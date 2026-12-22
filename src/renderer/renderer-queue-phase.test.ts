@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { RendererQueuePhase } from './renderer-queue-phase.ts';
+import { ToneMapper } from './tone-mapper.ts';
 
 import type {
     RenderFramePacket,
@@ -15,6 +16,7 @@ function createRenderPipeline() {
 
 function createFramePacket(meshIndexToBatchIndex: number[]) {
     const framePacket: RenderFramePacket = {
+        toneMapper: ToneMapper.PBR_NEUTRAL,
         cameraViewProjectionArray: new Float32Array(16),
         meshCount: meshIndexToBatchIndex.length,
         meshWorldMatrixArray: new Float32Array(16 * meshIndexToBatchIndex.length),
@@ -27,6 +29,9 @@ function createFramePacket(meshIndexToBatchIndex: number[]) {
 
 function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
     const frameResources: RenderFrameResources = {
+        hdrTextureView: {} as unknown as GPUTextureView,
+        hdrTextureBindGroup: {} as unknown as GPUBindGroup,
+        depthTextureView: {} as unknown as GPUTextureView,
         cameraBindGroup: {} as unknown as GPUBindGroup,
         meshBindGroup: {} as unknown as GPUBindGroup,
         batchRecords: batchRenderPipelines.map((renderPipeline) => ({
@@ -36,6 +41,7 @@ function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
             indexFormat: null,
             drawCount: 0,
         })),
+        toneMappingRenderPipeline: createRenderPipeline(),
     };
 
     return frameResources;

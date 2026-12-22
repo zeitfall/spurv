@@ -17,9 +17,12 @@ import { NormalMaterial } from '../materials/index.ts';
 
 import { Mesh } from '../meshes/index.ts';
 
+import { RenderView } from './render-view.ts';
 import { Renderer } from './renderer.ts';
+import { ToneMapper } from './tone-mapper.ts';
 
 import {
+    assertArrayClose,
     assertGoldenImage,
     createFakeCanvas,
     createTestRenderDevice,
@@ -74,6 +77,24 @@ describe('Renderer', async () => {
         return { renderer, canvasContext };
     }
 
+    async function readClearColorPixel(toneMapper: ToneMapper) {
+        const { renderer, canvasContext } = createSubject();
+
+        const scene = new Scene();
+        const camera = new Camera(new PerspectiveProjection(degreesToRadians(60), 0.1, 10));
+        const cameraNode = new SceneNode();
+
+        cameraNode.addComponent(camera);
+        scene.root.addChild(cameraNode);
+        scene.update(0);
+
+        renderer.render(new RenderView(scene, camera).setToneMapper(toneMapper));
+
+        const image = await readCanvasImage(canvasContext);
+
+        return [...image.pixels.subarray(0, 4)];
+    }
+
     describe('render()', () => {
         it('draws the faces of a cube in the colors of their normals', async () => {
             const { renderer, canvasContext } = createSubject();
@@ -93,9 +114,21 @@ describe('Renderer', async () => {
             scene.root.addChild(cubeNode).addChild(cameraNode);
             scene.update(0);
 
-            renderer.render(scene, camera);
+            renderer.render(new RenderView(scene, camera));
 
             await assertGoldenImage(await readCanvasImage(canvasContext), 'renderer-normal-material-cube');
+        });
+
+        it('maps the clear color with PBR_NEUTRAL and encodes it in sRGB', async () => {
+            assertArrayClose(await readClearColorPixel(ToneMapper.PBR_NEUTRAL), [239.723, 239.723, 239.723, 255], 1);
+        });
+
+        it('maps the clear color with ACES and encodes it in sRGB', async () => {
+            assertArrayClose(await readClearColorPixel(ToneMapper.ACES), [206.283, 206.283, 206.282, 255], 1);
+        });
+
+        it('maps the clear color with AGX and encodes it in sRGB', async () => {
+            assertArrayClose(await readClearColorPixel(ToneMapper.AGX), [201.902, 201.937, 201.939, 255], 1);
         });
     });
 });

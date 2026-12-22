@@ -29,6 +29,7 @@ import {
     VertexFormat,
     NormalMaterial,
     Mesh,
+    RenderView,
     Renderer,
 } from 'spurv';
 
@@ -36,17 +37,23 @@ const CAMERA_FIELD_OF_VIEW = degreesToRadians(60);
 const CAMERA_NEAR_DISTANCE = 0.1;
 const CAMERA_FAR_DISTANCE = 128;
 
-const CAMERA_YAW_AXIS = new Vector3(0, 1, 0);
-const CAMERA_PITCH_AXIS = new Vector3(1, 0, 0);
+const CAMERA_YAW_AXIS = Object.freeze(new Vector3(0, 1, 0));
+const CAMERA_PITCH_AXIS = Object.freeze(new Vector3(1, 0, 0));
 const CAMERA_LOOK_ANGLE_PER_PIXEL = 0.005;
 const CAMERA_PITCH_LIMIT = degreesToRadians(85);
 const CAMERA_MOVEMENT_SPEED = 4;
 
+// Canvas ---------------------------------------------------------------------
+
 const canvasElement = document.querySelector('canvas') as HTMLCanvasElement;
+
+// Input system ---------------------------------------------------------------
 
 const inputSystem = new InputSystem()
     .addDevice(new InputKeyboardDevice(window))
     .addDevice(new InputMouseDevice(canvasElement));
+
+// Cube -----------------------------------------------------------------------
 
 const cubePositionAttribute = new VertexAttribute([
     0.5, 0.5, 0.5,
@@ -132,11 +139,15 @@ const cubeNode = new SceneNode();
 
 cubeNode.addComponent(new Mesh(cubeGeometry, cubeMaterial));
 
+// Camera ---------------------------------------------------------------------
+
 const camera = new Camera(new PerspectiveProjection(
     CAMERA_FIELD_OF_VIEW,
     CAMERA_NEAR_DISTANCE,
     CAMERA_FAR_DISTANCE,
 ));
+
+// Drag input -----------------------------------------------------------------
 
 const cameraDragAction = new InputAction(InputActionValueType.BOOLEAN);
 
@@ -146,6 +157,8 @@ const cameraDragSource = new InputControlSource({
 });
 
 const cameraDragMapping = new InputMapping(cameraDragAction, cameraDragSource);
+
+// Movement input -------------------------------------------------------------
 
 const cameraMovementAction = new InputAction(InputActionValueType.VECTOR3)
     .addModifier(new InputVector3ScaleModifier(
@@ -184,6 +197,8 @@ const cameraMovementSource = new InputAxis3DSource({
 
 const cameraMovementMapping = new InputMapping(cameraMovementAction, cameraMovementSource);
 
+// Look input -----------------------------------------------------------------
+
 const cameraLookAction = new InputAction(InputActionValueType.VECTOR2);
 const cameraLookActionState = inputSystem.getActionState(cameraLookAction);
 
@@ -196,12 +211,16 @@ const cameraLookMapping = new InputMapping(cameraLookAction, cameraLookSource)
     .addModifier(new InputVector2ScaleModifier(-CAMERA_LOOK_ANGLE_PER_PIXEL, CAMERA_LOOK_ANGLE_PER_PIXEL))
     .addTrigger(new InputChordTrigger(cameraDragAction));
 
+// Mapping context ------------------------------------------------------------
+
 const cameraMappingContext = new InputMappingContext()
     .addMapping(cameraDragMapping)
     .addMapping(cameraMovementMapping)
     .addMapping(cameraLookMapping);
 
 inputSystem.addMappingContext(0, cameraMappingContext);
+
+// Camera node ----------------------------------------------------------------
 
 const cameraMovementValue = new Vector3();
 const cameraLookValue = new Vector2();
@@ -215,9 +234,15 @@ const cameraNode = new SceneNode().addComponent(camera);
 
 cameraNode.transform.position.set(0, 0, 4);
 
+// Scene ----------------------------------------------------------------------
+
 const scene = new Scene();
 
 scene.root.addChild(cameraNode).addChild(cubeNode);
+
+// Renderer -------------------------------------------------------------------
+
+const renderView = new RenderView(scene, camera);
 
 const renderer = await Renderer.create(canvasElement);
 
@@ -244,12 +269,15 @@ const canvasResizeObserver = new ResizeObserver((entries) => {
 
 canvasResizeObserver.observe(canvasElement);
 
+// Frame ----------------------------------------------------------------------
+
 let previousElapsedTime = performance.now();
 
 requestAnimationFrame(renderFrame);
 
 function renderFrame(elapsedTime: number) {
     const deltaTime = (elapsedTime - previousElapsedTime) / 1000;
+
     previousElapsedTime = elapsedTime;
 
     inputSystem.update();
@@ -262,10 +290,12 @@ function renderFrame(elapsedTime: number) {
 
     scene.update(elapsedTime / 1000);
 
-    renderer.render(scene, camera);
+    renderer.render(renderView);
 
     requestAnimationFrame(renderFrame);
 }
+
+// Camera motion --------------------------------------------------------------
 
 function rotateCamera(angleDelta: Vector2) {
     cameraYaw += angleDelta.x;

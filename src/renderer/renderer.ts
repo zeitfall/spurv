@@ -5,14 +5,12 @@ import {
     type RenderDeviceEventListener,
 } from '../gpu/index.ts';
 
-import type { Camera } from '../cameras/index.ts';
-
-import type { Scene } from '../scene/index.ts';
-
 import { RendererExtractPhase } from './renderer-extract-phase.ts';
 import { RendererPreparePhase } from './renderer-prepare-phase.ts';
 import { RendererQueuePhase } from './renderer-queue-phase.ts';
 import { RendererRenderPhase } from './renderer-render-phase.ts';
+
+import type { RenderView } from './render-view.ts';
 
 /**
  * A renderer that draws a scene to a canvas.
@@ -112,18 +110,17 @@ class Renderer {
     }
 
     /**
-     * Updates the canvas of this renderer from the given scene and camera.
+     * Updates the canvas of this renderer from the given render view.
      *
-     * @param scene - The scene to draw.
-     * @param camera - The camera through which the scene is viewed.
+     * @param renderView - The render view to draw.
      *
-     * @throws Error if this renderer is destroyed, if the given camera is not attached to a node, or if a geometry
-     * of the scene lacks a vertex attribute that the shader of its material requires.
+     * @throws Error if this renderer is destroyed, if the camera of the given render view is not attached to a node,
+     * or if a geometry of its scene lacks a vertex attribute that the shader of its material requires.
      *
      * @remarks A renderer that has lost its device draws nothing.
      * @remarks A canvas without area is left unchanged.
      */
-    render(scene: Scene, camera: Camera) {
+    render(renderView: RenderView) {
         const renderDevice = this.#renderDevice;
         const renderDeviceState = renderDevice.state;
 
@@ -145,8 +142,8 @@ class Renderer {
 
         const canvasAspectRatio = canvasWidth / canvasHeight;
 
-        const framePacket = this.#extractPhase.execute(scene, camera, canvasAspectRatio);
-        const frameResources = this.#preparePhase.execute(framePacket);
+        const framePacket = this.#extractPhase.execute(renderView, canvasAspectRatio);
+        const frameResources = this.#preparePhase.execute(framePacket, canvasWidth, canvasHeight);
         const frameDrawList = this.#queuePhase.execute(framePacket, frameResources);
 
         this.#renderPhase.execute(frameResources, frameDrawList);

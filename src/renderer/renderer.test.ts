@@ -25,7 +25,18 @@ import { NormalMaterial, type Material } from '../materials/index.ts';
 
 import { Mesh } from '../meshes/index.ts';
 
+import { RenderView } from './render-view.ts';
 import { Renderer } from './renderer.ts';
+import { getToneMapperShader } from './tone-mapper-shaders.ts';
+import { ToneMapper } from './tone-mapper.ts';
+
+const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
+const MAX_TEXTURE_DIMENSION = 8192;
+
+const HDR_TEXTURE_FORMAT = 'rgba16float';
+const DEPTH_TEXTURE_FORMAT = 'depth32float';
+
+const BUFFER_USAGE = Object.freeze({ COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 });
 
 interface FakeTexture {
     width: number;
@@ -50,7 +61,12 @@ interface FakeBuffer {
     destroy(): void;
 }
 
+interface FakeShaderModule {
+    code: string;
+}
+
 interface FakePassCall {
+    renderPassIndex: number;
     method: string;
     arguments: unknown[];
 }
@@ -59,11 +75,6 @@ interface FakeCanvas {
     width: number;
     height: number;
 }
-
-const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
-const MAX_TEXTURE_DIMENSION = 8192;
-
-const BUFFER_USAGE = Object.freeze({ COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 });
 
 function settle() {
     return new Promise((resolve) => {
@@ -75,18 +86,11 @@ function stubNavigatorGPU(gpu: object) {
     Object.defineProperty(navigator, 'gpu', { configurable: true, value: gpu });
 }
 
-function textureAt(textures: FakeTexture[], index: number) {
-    const texture = textures[index];
-
-    assert.ok(texture);
-
-    return texture;
-}
-
 function createFakeDevice() {
     const textures: FakeTexture[] = [];
     const buffers: FakeBuffer[] = [];
     const renderPipelines: object[] = [];
+    const renderPipelineDescriptors: GPURenderPipelineDescriptor[] = [];
     const renderPassDescriptors: GPURenderPassDescriptor[] = [];
     const passCalls: FakePassCall[] = [];
     const submissions: object[][] = [];
@@ -144,25 +148,28 @@ function createFakeDevice() {
         return buffer;
     }
 
-    function createShaderModule() {
-        return { getCompilationInfo: async () => ({ messages: [] }) };
+    function createShaderModule(descriptor: GPUShaderModuleDescriptor) {
+        return { code: descriptor.code, getCompilationInfo: async () => ({ messages: [] }) };
     }
 
-    function createRenderPipeline() {
+    function createRenderPipeline(descriptor: GPURenderPipelineDescriptor) {
         const renderPipeline = {};
 
         renderPipelines.push(renderPipeline);
+        renderPipelineDescriptors.push(descriptor);
 
         return renderPipeline;
     }
 
-    function recordPassCall(method: string) {
-        return (...callArguments: unknown[]) => {
-            passCalls.push({ method, arguments: callArguments });
-        };
-    }
-
     function beginRenderPass(descriptor: GPURenderPassDescriptor) {
+        const renderPassIndex = renderPassDescriptors.length;
+
+        function recordPassCall(method: string) {
+            return (...callArguments: unknown[]) => {
+                passCalls.push({ renderPassIndex, method, arguments: callArguments });
+            };
+        }
+
         renderPassDescriptors.push(descriptor);
 
         return {
@@ -211,6 +218,7 @@ function createFakeDevice() {
         textures,
         buffers,
         renderPipelines,
+        renderPipelineDescriptors,
         renderPassDescriptors,
         passCalls,
         submissions,
@@ -284,8 +292,28 @@ function findLiveBuffersWithUsage(buffers: FakeBuffer[], usage: number) {
     return buffers.filter((buffer) => (buffer.usage & usage) !== 0 && buffer.destroyCount === 0);
 }
 
+function findLiveTexturesWithFormat(textures: FakeTexture[], format: GPUTextureFormat) {
+    return textures.filter((texture) => texture.format === format && texture.destroyCount === 0);
+}
+
 function findPassCallArguments(passCalls: FakePassCall[], method: string) {
     return passCalls.filter((passCall) => passCall.method === method).map((passCall) => passCall.arguments);
+}
+
+function findRenderPassCalls(passCalls: FakePassCall[], renderPassIndex: number) {
+    return passCalls.filter((passCall) => passCall.renderPassIndex === renderPassIndex);
+}
+
+function readColorAttachment(renderPassDescriptor: GPURenderPassDescriptor) {
+    const [colorAttachment = null] = [...renderPassDescriptor.colorAttachments];
+
+    assert.ok(colorAttachment);
+
+    return colorAttachment;
+}
+
+function readShaderModuleCode(shaderModule: GPUShaderModule) {
+    return (shaderModule as unknown as FakeShaderModule).code;
 }
 
 describe('Renderer', () => {
@@ -357,23 +385,6 @@ describe('Renderer', () => {
         });
     });
 
-    describe('constructor()', () => {
-        it('creates a depth texture of the size of the canvas', () => {
-            const { textures } = createSubject(800, 600);
-
-            assert.equal(textures.length, 1);
-            assert.equal(textureAt(textures, 0).width, 800);
-            assert.equal(textureAt(textures, 0).height, 600);
-        });
-
-        it('creates a depth texture of one texel for a canvas without area', () => {
-            const { textures } = createSubject(0, 0);
-
-            assert.equal(textureAt(textures, 0).width, 1);
-            assert.equal(textureAt(textures, 0).height, 1);
-        });
-    });
-
     describe('maxCanvasSizePerDimension', () => {
         it('exposes the largest texture dimension of the device', () => {
             const { renderer } = createSubject();
@@ -424,70 +435,86 @@ describe('Renderer', () => {
     });
 
     describe('render()', () => {
-        it('submits one pass that clears the color of the canvas and clears the depth to 0', () => {
-            const { renderer, canvasView, textures, renderPassDescriptors, passCalls, submissions } = createSubject();
+        it('submits a main pass into the HDR texture and a tone mapping pass into the canvas', () => {
+            const { renderer, canvasView, textures, renderPassDescriptors, submissions } = createSubject();
 
-            renderer.render(new Scene(), createCamera());
+            renderer.render(new RenderView(new Scene(), createCamera()));
 
-            const renderPassDescriptor = renderPassDescriptors[0];
+            const [mainRenderPassDescriptor, toneMappingRenderPassDescriptor] = renderPassDescriptors;
+            const [hdrTexture] = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
+            const [depthTexture] = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+            const depthStencilAttachment = mainRenderPassDescriptor.depthStencilAttachment ?? null;
 
-            assert.ok(renderPassDescriptor);
-
-            const colorAttachment = Array.from(renderPassDescriptor.colorAttachments)[0];
-            const depthStencilAttachment = renderPassDescriptor.depthStencilAttachment;
-
-            assert.ok(colorAttachment);
+            assert.equal(renderPassDescriptors.length, 2);
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, hdrTexture.createView());
             assert.ok(depthStencilAttachment);
-
-            assert.equal(colorAttachment.view, canvasView);
-            assert.equal(colorAttachment.loadOp, 'clear');
-            assert.equal(colorAttachment.storeOp, 'store');
-            assert.deepEqual(colorAttachment.clearValue, [1, 1, 1, 1]);
-
-            assert.equal(depthStencilAttachment.view, textureAt(textures, 0).createView());
-            assert.equal(depthStencilAttachment.depthLoadOp, 'clear');
-            assert.equal(depthStencilAttachment.depthClearValue, 0);
-
-            assert.equal(findPassCallArguments(passCalls, 'end').length, 1);
-            assert.equal(renderPassDescriptors.length, 1);
+            assert.equal(depthStencilAttachment.view, depthTexture.createView());
+            assert.equal(readColorAttachment(toneMappingRenderPassDescriptor).view, canvasView);
+            assert.equal(toneMappingRenderPassDescriptor.depthStencilAttachment ?? null, null);
             assert.equal(submissions.length, 1);
         });
 
-        it('keeps the depth texture while the size of the canvas is unchanged', () => {
-            const { renderer, textures } = createSubject();
+        it('creates the HDR texture and the depth texture at the size of the canvas', () => {
+            const { renderer, textures } = createSubject(800, 600);
 
-            renderer.render(new Scene(), createCamera());
-            renderer.render(new Scene(), createCamera());
+            renderer.render(new RenderView(new Scene(), createCamera()));
 
-            assert.equal(textures.length, 1);
-            assert.equal(textureAt(textures, 0).destroyCount, 0);
+            const hdrTextures = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
+            const depthTextures = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+
+            assert.equal(hdrTextures.length, 1);
+            assert.equal(hdrTextures[0].width, 800);
+            assert.equal(hdrTextures[0].height, 600);
+            assert.equal(depthTextures.length, 1);
+            assert.equal(depthTextures[0].width, 800);
+            assert.equal(depthTextures[0].height, 600);
         });
 
-        it('renders into a new depth texture after a change of the size of the canvas', () => {
+        it('keeps the textures while the size of the canvas is unchanged', () => {
+            const { renderer, textures } = createSubject();
+
+            renderer.render(new RenderView(new Scene(), createCamera()));
+
+            const textureCount = textures.length;
+
+            renderer.render(new RenderView(new Scene(), createCamera()));
+
+            assert.equal(textures.length, textureCount);
+        });
+
+        it('renders into new textures after a change of the size of the canvas', () => {
             const { renderer, canvas, textures, renderPassDescriptors } = createSubject(800, 600);
+
+            renderer.render(new RenderView(new Scene(), createCamera()));
 
             canvas.width = 1024;
             canvas.height = 768;
-            renderer.render(new Scene(), createCamera());
+            renderer.render(new RenderView(new Scene(), createCamera()));
 
-            const depthStencilAttachment = renderPassDescriptors[0].depthStencilAttachment;
+            const mainRenderPassDescriptor = renderPassDescriptors[2];
+            const [hdrTexture] = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
+            const [depthTexture] = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+            const depthStencilAttachment = mainRenderPassDescriptor.depthStencilAttachment ?? null;
 
-            assert.equal(textures.length, 2);
-            assert.equal(textureAt(textures, 0).destroyCount, 1);
-            assert.equal(textureAt(textures, 1).width, 1024);
-            assert.equal(textureAt(textures, 1).height, 768);
+            assert.equal(hdrTexture.width, 1024);
+            assert.equal(hdrTexture.height, 768);
+            assert.equal(depthTexture.width, 1024);
+            assert.equal(depthTexture.height, 768);
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, hdrTexture.createView());
             assert.ok(depthStencilAttachment);
-            assert.equal(depthStencilAttachment.view, textureAt(textures, 1).createView());
+            assert.equal(depthStencilAttachment.view, depthTexture.createView());
         });
 
-        it('leaves the canvas and the depth texture unchanged for a canvas without area', () => {
+        it('leaves the canvas and the textures unchanged for a canvas without area', () => {
             const { renderer, canvas, textures, submissions } = createSubject(800, 600);
 
             canvas.width = 0;
-            renderer.render(new Scene(), createCamera());
 
-            assert.equal(textures.length, 1);
-            assert.equal(textureAt(textures, 0).destroyCount, 0);
+            const textureCount = textures.length;
+
+            renderer.render(new RenderView(new Scene(), createCamera()));
+
+            assert.equal(textures.length, textureCount);
             assert.equal(submissions.length, 0);
         });
 
@@ -498,10 +525,32 @@ describe('Renderer', () => {
             await settle();
 
             canvas.width = 1024;
-            renderer.render(new Scene(), createCamera());
 
-            assert.equal(textures.length, 1);
+            const textureCount = textures.length;
+
+            renderer.render(new RenderView(new Scene(), createCamera()));
+
+            assert.equal(textures.length, textureCount);
             assert.equal(submissions.length, 0);
+        });
+
+        it('maps the colors of the frame with the tone mapper of the render view', () => {
+            const { renderer, renderPipelines, renderPipelineDescriptors, passCalls } = createSubject();
+            const renderView = new RenderView(new Scene(), createCamera()).setToneMapper(ToneMapper.AGX);
+            const toneMapperShaderCode = getToneMapperShader(ToneMapper.AGX).code;
+
+            renderer.render(renderView);
+
+            const renderPipelineIndex = renderPipelineDescriptors.findIndex((renderPipelineDescriptor) => {
+                return readShaderModuleCode(renderPipelineDescriptor.vertex.module) === toneMapperShaderCode;
+            });
+
+            const toneMappingPassCalls = findRenderPassCalls(passCalls, 1);
+
+            assert.notEqual(renderPipelineIndex, -1);
+            assert.deepEqual(findPassCallArguments(toneMappingPassCalls, 'setPipeline'), [
+                [renderPipelines[renderPipelineIndex]],
+            ]);
         });
 
         it('throws after destroy()', () => {
@@ -509,9 +558,19 @@ describe('Renderer', () => {
 
             renderer.destroy();
 
-            assert.throws(() => renderer.render(new Scene(), createCamera()), {
+            assert.throws(() => renderer.render(new RenderView(new Scene(), createCamera())), {
                 name: 'Error',
                 message: /^Renderer\.render: expected an active renderer, /,
+            });
+        });
+
+        it('throws for a camera that is not attached to a node', () => {
+            const { renderer } = createSubject();
+            const camera = new Camera(new PerspectiveProjection(1, 0.1, 100));
+
+            assert.throws(() => renderer.render(new RenderView(new Scene(), camera)), {
+                name: 'Error',
+                message: /^Camera\.computeViewMatrixInto: expected a camera attached to a node, /,
             });
         });
 
@@ -525,7 +584,7 @@ describe('Renderer', () => {
 
             appendMesh(scene, geometry, new NormalMaterial());
 
-            assert.throws(() => renderer.render(scene, createCamera()), {
+            assert.throws(() => renderer.render(new RenderView(scene, createCamera())), {
                 name: 'Error',
                 message: /^RendererPreparePhase\.execute: expected a geometry with the attribute NORMAL, /,
             });
@@ -538,19 +597,20 @@ describe('Renderer', () => {
             appendMesh(scene, createTriangleGeometry(), new NormalMaterial());
             appendMesh(scene, createFlatGeometry(), new NormalMaterial());
             appendMesh(scene, createTriangleGeometry(), new NormalMaterial());
-            renderer.render(scene, createCamera());
+            renderer.render(new RenderView(scene, createCamera()));
 
-            const drawCalls = passCalls.filter((passCall) => passCall.method.startsWith('draw'));
+            const mainPassCalls = findRenderPassCalls(passCalls, 0);
+            const drawCalls = mainPassCalls.filter((passCall) => passCall.method.startsWith('draw'));
 
-            assert.deepEqual(findPassCallArguments(passCalls, 'setPipeline'), [
+            assert.deepEqual(findPassCallArguments(mainPassCalls, 'setPipeline'), [
                 [renderPipelines[0]],
                 [renderPipelines[1]],
             ]);
 
             assert.deepEqual(drawCalls, [
-                { method: 'drawIndexed', arguments: [6, 1, 0, 0, 0] },
-                { method: 'drawIndexed', arguments: [6, 1, 0, 0, 2] },
-                { method: 'draw', arguments: [3, 1, 0, 1] },
+                { renderPassIndex: 0, method: 'drawIndexed', arguments: [6, 1, 0, 0, 0] },
+                { renderPassIndex: 0, method: 'drawIndexed', arguments: [6, 1, 0, 0, 2] },
+                { renderPassIndex: 0, method: 'draw', arguments: [3, 1, 0, 1] },
             ]);
         });
 
@@ -561,7 +621,7 @@ describe('Renderer', () => {
 
             appendMesh(scene, geometry, new NormalMaterial());
             appendMesh(scene, geometry, new NormalMaterial());
-            renderer.render(scene, createCamera());
+            renderer.render(new RenderView(scene, createCamera()));
 
             const indexBuffers = findLiveBuffersWithUsage(buffers, BUFFER_USAGE.INDEX);
 
