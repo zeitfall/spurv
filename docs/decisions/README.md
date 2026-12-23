@@ -89,3 +89,4 @@ The index lists the number, the title, and the status of each ADR.
 | [0039](0039-module-boundaries-and-layers.md)   | Module boundaries and layers          | Proposed           |
 | [0040](0040-lights.md)                         | Lights                                | Proposed           |
 | [0041](0041-color.md)                          | Color                                 | Proposed           |
+| [0042](0042-exposure.md)                       | Exposure                              | Proposed           |
