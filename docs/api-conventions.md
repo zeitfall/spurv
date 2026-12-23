@@ -25,6 +25,9 @@ No class, interface, or type alias begins with the prefix `GPU` ([code-style.md]
 - Time is expressed in seconds. A value in milliseconds that a browser API reports is converted to seconds where the value enters the library.
 - Temperature is expressed in kelvins.
 - Photometric quantities are expressed in these units: luminous flux in lumens, luminous intensity in candelas, illuminance in lux, and luminance in candelas per square meter.
+- An aperture is expressed as an f-number.
+- The sensitivity of a sensor is expressed as an ISO speed.
+- An exposure value and an exposure compensation are expressed in stops. An exposure value refers to the sensitivity ISO 100.
 
 ## Standard methods
 

@@ -50,6 +50,15 @@ describe('Camera', () => {
 
             assert.equal(camera.projection, projection);
         });
+
+        it('sets the default exposure settings', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.equal(camera.aperture, 16);
+            assert.equal(camera.shutterTime, 1 / 125);
+            assert.equal(camera.sensitivity, 100);
+            assert.equal(camera.exposureCompensation, 0);
+        });
     });
 
     describe('projection', () => {
@@ -57,6 +66,124 @@ describe('Camera', () => {
             const camera = new Camera(new ProjectionA());
 
             assert.throws(() => Object.assign(camera, { projection: new ProjectionA() }), TypeError);
+        });
+    });
+
+    describe('aperture', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { aperture: 1 }), TypeError);
+        });
+    });
+
+    describe('shutterTime', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { shutterTime: 1 }), TypeError);
+        });
+    });
+
+    describe('sensitivity', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { sensitivity: 1 }), TypeError);
+        });
+    });
+
+    describe('exposureCompensation', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { exposureCompensation: 1 }), TypeError);
+        });
+    });
+
+    describe('exposureValue', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { exposureValue: 1 }), TypeError);
+        });
+
+        it('computes the binary logarithm of the squared aperture over the shutter time at a sensitivity of 100', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setAperture(4).setShutterTime(1 / 64);
+
+            assertClose(camera.exposureValue, 10);
+        });
+
+        it('decreases by three stops when the sensitivity grows eightfold', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setAperture(4).setShutterTime(1 / 64).setSensitivity(800);
+
+            assertClose(camera.exposureValue, 7);
+        });
+
+        it('excludes the exposure compensation', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setAperture(4).setShutterTime(1 / 64).setExposureCompensation(2);
+
+            assertClose(camera.exposureValue, 10);
+        });
+    });
+
+    describe('exposure', () => {
+        it('throws on assignment', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.throws(() => Object.assign(camera, { exposure: 1 }), TypeError);
+        });
+
+        it('scales the luminance that saturates the sensor to 1', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assertClose(38400 * camera.exposure, 1);
+        });
+
+        it('decreases to a quarter when the aperture doubles', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setAperture(32);
+
+            assertClose(38400 * camera.exposure, 0.25);
+        });
+
+        it('doubles with the shutter time', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setShutterTime(2 / 125);
+
+            assertClose(38400 * camera.exposure, 2);
+        });
+
+        it('doubles with the sensitivity', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setSensitivity(200);
+
+            assertClose(38400 * camera.exposure, 2);
+        });
+
+        it('doubles with each stop of exposure compensation', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setExposureCompensation(2);
+
+            assertClose(38400 * camera.exposure, 4);
+        });
+
+        it('halves with each negative stop of exposure compensation', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setExposureCompensation(-1);
+
+            assertClose(38400 * camera.exposure, 0.5);
         });
     });
 
@@ -74,6 +201,114 @@ describe('Camera', () => {
             const camera = new Camera(new ProjectionA());
 
             assert.equal(camera.setProjection(new ProjectionA()), camera);
+        });
+    });
+
+    describe('setAperture()', () => {
+        it('assigns the aperture', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setAperture(8);
+
+            assert.equal(camera.aperture, 8);
+        });
+
+        it('returns this camera', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.equal(camera.setAperture(8), camera);
+        });
+
+        it('throws for an aperture that is not positive and finite', () => {
+            const camera = new Camera(new ProjectionA());
+
+            for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+                assert.throws(() => camera.setAperture(value), {
+                    name: 'RangeError',
+                    message: /^Camera\.setAperture: /,
+                });
+            }
+        });
+    });
+
+    describe('setShutterTime()', () => {
+        it('assigns the shutter time', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setShutterTime(0.5);
+
+            assert.equal(camera.shutterTime, 0.5);
+        });
+
+        it('returns this camera', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.equal(camera.setShutterTime(0.5), camera);
+        });
+
+        it('throws for a shutter time that is not positive and finite', () => {
+            const camera = new Camera(new ProjectionA());
+
+            for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+                assert.throws(() => camera.setShutterTime(value), {
+                    name: 'RangeError',
+                    message: /^Camera\.setShutterTime: /,
+                });
+            }
+        });
+    });
+
+    describe('setSensitivity()', () => {
+        it('assigns the sensitivity', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setSensitivity(400);
+
+            assert.equal(camera.sensitivity, 400);
+        });
+
+        it('returns this camera', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.equal(camera.setSensitivity(400), camera);
+        });
+
+        it('throws for a sensitivity that is not positive and finite', () => {
+            const camera = new Camera(new ProjectionA());
+
+            for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+                assert.throws(() => camera.setSensitivity(value), {
+                    name: 'RangeError',
+                    message: /^Camera\.setSensitivity: /,
+                });
+            }
+        });
+    });
+
+    describe('setExposureCompensation()', () => {
+        it('assigns the exposure compensation', () => {
+            const camera = new Camera(new ProjectionA());
+
+            camera.setExposureCompensation(-1.5);
+
+            assert.equal(camera.exposureCompensation, -1.5);
+        });
+
+        it('returns this camera', () => {
+            const camera = new Camera(new ProjectionA());
+
+            assert.equal(camera.setExposureCompensation(-1.5), camera);
+        });
+
+        it('throws for an exposure compensation that is not finite', () => {
+            const camera = new Camera(new ProjectionA());
+
+            for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+                assert.throws(() => camera.setExposureCompensation(value), {
+                    name: 'RangeError',
+                    message: /^Camera\.setExposureCompensation: /,
+                });
+            }
         });
     });
 
