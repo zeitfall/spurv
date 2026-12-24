@@ -61,5 +61,3 @@ This table lists the questions that span several modules. The plan of a module k
 | Topic          | Question                                                          | Resolved in                |
 | -------------- | ----------------------------------------------------------------- | -------------------------- |
 | Asset loading  | Which modules hold the texture loader and the model loader        | ADRs of milestones 7 and 8 |
-| Image tests    | Where the image tests of the modules below `renderer` live        | ADRs of milestone 6        |
-| WGSL constants | Which ADR supersedes 0028 to name a WGSL `const` in CONSTANT_CASE | ADRs of milestone 6        |

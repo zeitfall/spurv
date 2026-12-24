@@ -70,7 +70,7 @@ The extension KHR_lights_punctual of glTF, which the loader of milestone 8 reads
 - Both housings produce the point light of the same flux when both angles equal `pi`, so that the cone covers the whole sphere.
 - The getter `luminousIntensity` computes the intensity in 64-bit floats. It computes each term `1 - cos(angle)` as `2 * sin(angle / 2)^2`, which keeps its precision for a small angle.
 - `SpotLightSource` does not validate the inner angle against the outer angle, because a separate method assigns each angle. The projection of 0023 likewise does not validate the near distance against the far distance.
-- An inner angle that is not smaller than the outer angle produces a hard edge at the outer angle. In that case, the formula of the weighted solid angle takes the inner angle as equal to the outer angle. The renderer bounds the difference of the cosines from below, as glTF recommends.
+- An inner angle that is not smaller than the outer angle produces a hard edge at the outer angle. In that case, the formula of the weighted solid angle takes the inner angle as equal to the outer angle. The renderer bounds the difference of the cosines from below. [0043](0043-standard-material.md) states the formula of the ramp with this bound.
 
 ### Range
 
