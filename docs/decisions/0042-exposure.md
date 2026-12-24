@@ -84,7 +84,7 @@ exposure = 2^exposureCompensation / (1.2 * aperture^2 / shutterTime * 100 / sens
 
 ## Consequences
 
-- A scene in a room appears almost black with the default values. A white surface at a distance of 1 m from a lamp of 800 lumens receives a value of about 0.0004. The documentation of `Camera` states this and lists typical exposure settings.
+- A scene in a room appears almost black with the default values. A white surface at a distance of 1 m from a lamp of 800 lumens receives a value of about 0.0005. The documentation of `Camera` states this and lists typical exposure settings.
 - The exposure applies only to values that a shader computes from light. The colors of `NormalMaterial` and the clear color are not luminances, so the exposure does not change them.
 - A consumer that requires a certain exposure value derives the exposure settings from it.
 - Two render views with different exposures require two cameras. A node holds one camera, so the second camera requires a node of its own.

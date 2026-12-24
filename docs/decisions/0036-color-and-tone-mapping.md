@@ -13,7 +13,7 @@ The answers build on these decisions:
 - [0022](0022-render-device-resources.md), device resources: a texture is resized by a replacement, a resize to the current size does nothing, and the getter `version` reveals a replacement to a consumer that retains a bind group created from the texture.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is an object literal frozen with `Object.freeze`, from which its union type is derived.
 - [0028](0028-materials-and-shaders.md), shaders: a shader includes shared parts of WGSL code through a template literal, the variants of one shader require a new ADR, and the module `shaders` holds the code that the shaders of materials share with the renderer and lies below `materials`.
-- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates each pipeline when a frame first requires it and retains it, every pipeline that draws the batches of materials has the same pipeline layout, the result of the prepare phase is the frame resources, which hold the bind groups of a frame, and the prepare phase creates the bind group of the meshes again when their buffer is replaced.
+- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates each pipeline when a frame first requires it and retains it, the result of the prepare phase is the frame resources, which hold the bind groups of a frame, and the prepare phase creates the bind group of the meshes again when their buffer is replaced.
 - [0038](0038-renderer-and-render-views.md), renderer: the renderer resizes its depth texture to the size of the canvas at the start of every `render`, a setting that can differ between two views of the same scene through the same camera is a member of `RenderView` and never mutable state of the renderer or a member of the camera, the extract phase is the only phase that reads the render view and its camera, and the clear color is a constant of the renderer.
 - [0039](0039-module-boundaries-and-layers.md), module boundaries: a module imports another module only from a lower layer, and `shaders` lies below `renderer`.
 
@@ -36,7 +36,7 @@ The answers build on these decisions:
 
 - A second render pass follows the main pass in the same command encoder. It reads the HDR target, applies the tone mapper of the render view, and writes the result into the canvas.
 - The pass draws one triangle that covers the canvas, and the vertex shader generates the triangle from the vertex index, so the pass binds no vertex buffer. The HDR target and the canvas have the same size, so the shader reads texels with `textureLoad` and requires no sampler.
-- The pipelines of the pass share a pipeline layout of their own, with one bind group that holds the HDR target. The shared layout of 0029 remains the layout of every pipeline that draws the batches of materials, the only pipelines that 0029 decides.
+- The pipelines of the pass share a pipeline layout of their own, with one bind group that holds the HDR target. This layout does not concern the pipelines that draw the batches of materials, which [0043](0043-standard-material.md) decides.
 - The order of the two passes is fixed in the render phase.
 - The shader code of the pass belongs to the module `renderer`, since it is a part of the renderer and neither a material nor code that the shaders of materials share.
 

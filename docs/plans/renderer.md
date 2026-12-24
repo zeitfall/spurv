@@ -1,6 +1,6 @@
 # renderer
 
-Goal: the golden image tests, the render view, the color output, and the tone mapping of milestone 6 ([architecture.md](../architecture.md#milestones)), as [0039](../decisions/0039-module-boundaries-and-layers.md), [0037](../decisions/0037-golden-image-tests.md), [0038](../decisions/0038-renderer-and-render-views.md), and [0036](../decisions/0036-color-and-tone-mapping.md) define. The items of lights and materials join this plan with their ADRs.
+Goal: the golden image tests, the render view, the color output, the tone mapping, and the lighting of milestone 6 ([architecture.md](../architecture.md#milestones)), as [0039](../decisions/0039-module-boundaries-and-layers.md), [0037](../decisions/0037-golden-image-tests.md), [0038](../decisions/0038-renderer-and-render-views.md), [0036](../decisions/0036-color-and-tone-mapping.md), [0040](../decisions/0040-lights.md), [0042](../decisions/0042-exposure.md), and [0043](../decisions/0043-standard-material.md) define.
 
 This plan relies on the module `gpu`.
 
@@ -59,8 +59,77 @@ This plan relies on the module `gpu`.
 
 ## Shaders
 
-- [ ] An ADR that supersedes [0028](../decisions/0028-materials-and-shaders.md) with the rule of [code-style.md](../code-style.md#shaders) that a WGSL `const` is named in CONSTANT_CASE: the ADR of the metallic-roughness material if it revises 0028, or an ADR of its own otherwise, after which the row `WGSL constants` leaves the open questions of [architecture.md](../architecture.md#open-questions)
+- [x] An ADR that supersedes [0028](../decisions/0028-materials-and-shaders.md) with the rule of [code-style.md](../code-style.md#shaders) that a WGSL `const` is named in CONSTANT_CASE: the ADR of the metallic-roughness material if it revises 0028, or an ADR of its own otherwise, after which the row `WGSL constants` leaves the open questions of [architecture.md](../architecture.md#open-questions)
+
+## Instances
+
+- [ ] The shader code of bind group 1 declares the structure `Instance` and the array `instances` in the constant `INSTANCES_SHADER_CODE` ([0043](../decisions/0043-standard-material.md#changes-to-0028-and-0029)).
+- [ ] The renderer names the elements of bind group 1 and their indices after instances, whereas `mesh` names only the component `Mesh`.
+- [ ] The storage buffer of the instances initially has the byte length of the array that the extract phase initially allocates.
+
+## Normals
+
+- [ ] The shared shader code provides `computeWorldNormal`, which receives an `Instance` and a normal ([0043](../decisions/0043-standard-material.md#normals)).
+- [ ] `NormalMaterial` calls `computeWorldNormal`, and its golden image does not change.
+- [ ] The fragment shader of `NormalMaterial` normalizes the interpolated normal with protection against a normal without length.
+- [ ] Tests compare pixels with hand-derived normals for a scale that is not uniform, a mirroring scale, and a scale of 0 along one axis.
+
+## Camera
+
+- [ ] Bind group 0 holds the world position and the exposure of the camera, which the extract phase reads ([0043](../decisions/0043-standard-material.md#camera-on-the-gpu)).
+- [ ] The layout of bind group 0 is visible to the vertex stage and to the fragment stage.
+
+## Parameters of a material
+
+- [ ] `ShaderDescriptor` has the property `parametersByteSize`, which is 0 for `NormalMaterial` and for the shaders of the tone mappers.
+- [ ] `StandardMaterial` provides its parameters with their defaults and validation ([0043](../decisions/0043-standard-material.md#material)).
+- [ ] `StandardMaterial` registers a `MaterialDriver`, and `getMaterialDriver` returns `null` for `NormalMaterial` ([0043](../decisions/0043-standard-material.md#parameters-of-a-material-on-the-gpu)).
+- [ ] The shader of `StandardMaterial` returns the base color until the part on directional lights replaces this result.
+- [ ] The prepare phase holds one record for each material with parameters in a `WeakMap`.
+- [ ] The render phase binds group 2 only when the bind group differs from the one that is bound.
+- [ ] Tests verify that an unchanged material causes no write, and that a change in place of the base color causes one write.
+- [ ] `src/materials/index.ts` and `src/index.ts` export `StandardMaterial`.
+
+## Directional lights
+
+- [ ] `ShaderDescriptor` has the property `requiresLights`, which is false for `NormalMaterial` and for the shaders of the tone mappers.
+- [ ] The extract phase collects the directional lights in the traversal of the instances and skips a light whose axis has no length ([0040](../decisions/0040-lights.md)).
+- [ ] Bind group 3 holds the buffers of the lights, whose storage buffers grow as the storage buffer of the instances does ([0043](../decisions/0043-standard-material.md#lights-on-the-gpu)).
+- [ ] The shared shader code declares bind group 3 in the constant `LIGHTS_SHADER_CODE`.
+- [ ] The shader of `StandardMaterial` evaluates the reflection model for each directional light ([0043](../decisions/0043-standard-material.md#reflection-of-a-punctual-light)).
+- [ ] The functions `computeNormalDistribution`, `computeVisibility`, and `computeFresnel` evaluate one term of the reflection model each.
+- [ ] The shader multiplies the sum of the luminances by the exposure once and bounds the result at 65504.
+- [ ] A test compares the pixel of a metal plane with a hand-derived value for a light and a camera at two different oblique angles.
+- [ ] A test compares the pixel of a lit non-metal plane with a value that is derived by hand.
+- [ ] A test verifies that a roughness of 0 produces the pixel of a roughness of 0.045.
+- [ ] A test verifies that a scene without lights draws a `StandardMaterial` in black without a WebGPU error.
+
+## Positional lights
+
+- [ ] The extract phase collects the point lights and the spot lights, with the constant `LIGHT_KIND_POINT` equal to 0 and the constant `LIGHT_KIND_SPOT` equal to 1.
+- [ ] The shader evaluates the inverse square law with the clamped distance and the window of the range ([0040](../decisions/0040-lights.md)).
+- [ ] The shader evaluates the falloff of a spot light ([0043](../decisions/0043-standard-material.md#evaluation-of-the-lights)).
+- [ ] Tests compare pixels with values that are derived by hand for a point light, beyond a range, and inside and outside a cone.
+- [ ] A test verifies that a spot light with both angles equal to `pi` lights a surface behind it as a point light does.
+
+## Ambient lights
+
+- [ ] The extract phase adds up the luminances of the ambient lights of a frame.
+- [ ] The shader evaluates the reflection of the ambient lights ([0043](../decisions/0043-standard-material.md#reflection-of-an-ambient-light)).
+- [ ] A test compares the pixels of surfaces with the metallic values 0, 0.5, and 1 under an ambient light with hand-derived values.
+
+## Appearance
+
+- [ ] A helper of `src/testing` creates the geometry of a sphere.
+- [ ] A golden image shows two rows of spheres, non-metals and metals of a roughness of at least 0.4, in directional and ambient light.
+- [ ] A test verifies that lights of different kinds add up in one frame.
+
+## Example
+
+- [ ] The example `06-lighting` creates the geometry of its spheres itself, because an example imports only the public API.
+- [ ] The example `06-lighting` shows all four kinds of light and `StandardMaterial`, and two keys change the exposure compensation of its camera.
+- [ ] `examples/index.html` links to the example.
 
 ## Out of scope
 
-Multisampling, a frame graph, views into textures, several render views of one canvas, tone mappers that a consumer defines, output to HDR displays, bloom.
+Multisampling, a frame graph, views into textures, several render views of one canvas, tone mappers that a consumer defines, output to HDR displays, bloom, emission, transparency, image-based lighting, shadows, the culling of lights, and the front face of mirrored instances.

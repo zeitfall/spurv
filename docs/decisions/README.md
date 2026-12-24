@@ -90,3 +90,4 @@ The index lists the number, the title, and the status of each ADR.
 | [0040](0040-lights.md)                         | Lights                                | Proposed           |
 | [0041](0041-color.md)                          | Color                                 | Proposed           |
 | [0042](0042-exposure.md)                       | Exposure                              | Proposed           |
+| [0043](0043-standard-material.md)              | Standard material                     | Proposed           |
