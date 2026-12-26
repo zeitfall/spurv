@@ -33,7 +33,7 @@ The table defines each symbol of the steps.
 | `inner`    | The angle from the axis to the edge of the inner cone           | radian    |
 | `outer`    | The angle from the axis to the edge of the outer cone           | radian    |
 | `t`        | The angle between a direction and the axis                      | radian    |
-| `s`        | The linear ramp at the angle `t`, 1 at `inner` and 0 at `outer` | none      |
+| `s`        | The linear ramp of the cosine, 1 at `inner` and 0 at `outer`    | none      |
 | `a`        | The angle from the axis of a cone to its edge                   | radian    |
 | `Omega(a)` | The solid angle of the cap that a cone with the angle `a` cuts  | steradian |
 | `N`        | The number of equal parts of the interval of `s` from 0 to 1    | none      |
@@ -41,7 +41,7 @@ The table defines each symbol of the steps.
 
 ## Step 1. The cap of a cone with the angle `a` covers `2 * pi * (1 - cos(a))` steradians
 
-A cone with the angle `a` cuts a cap from the sphere of radius 1. Along the axis, the edge of the cap lies at the distance `cos(a)` from the center. The axis meets the sphere at the distance 1, so the cap is `1 - cos(a)` high.
+A cone with the angle `a` cuts a cap from the sphere of radius 1. Along the axis, the edge of the cap lies at the signed distance `cos(a)` from the center. The axis meets the sphere at the distance 1, so the cap is `1 - cos(a)` high.
 
 By the [theorem of Archimedes](#theorem-of-archimedes), the cap has the area of a cylinder of radius 1 and of the same height:
 
@@ -87,6 +87,7 @@ The interval of `s` has `N` equal parts with the midpoints `s = (k + 0.5) / N`. 
 mean = (1 / N) * sum((k + 0.5)^2 / N^2)
      = (1 / N^3) * sum(k^2 + k + 0.25)
      = (1 / N^3) * ((N - 1) * N * (2 * N - 1) / 6 + N * (N - 1) / 2 + N / 4)
+     = (1 / N^2) * ((2 * N^2 - 3 * N + 1) + (3 * N - 3) + 1.5) / 6
      = (2 * N^2 - 0.5) / (6 * N^2)
      = 1 / 3 - 1 / (12 * N^2)
 ```
@@ -97,7 +98,7 @@ Check: for `N = 10`, the mean is `1 / 3 - 1 / 1200 = 0.3325`.
 
 ## Step 4. The luminous flux equals `I * W`
 
-A candela is a lumen per steradian. A uniform luminous intensity over a solid angle therefore emits their product as luminous flux. The inner cap emits its solid angle times `I`. The band emits its solid angle times `I / 3` (step 3). The sum of both is the whole luminous flux (assumptions):
+A candela is a lumen per steradian. A uniform luminous intensity over a solid angle therefore emits their product as luminous flux. The inner cap emits its solid angle (step 1) times `I`. The band emits its solid angle (step 2) times `I / 3` (step 3). The sum of both is the whole luminous flux (assumptions):
 
 ```
 Phi = I * Omega(inner) + (I / 3) * (Omega(outer) - Omega(inner))
@@ -108,11 +109,13 @@ Phi = I * Omega(inner) + (I / 3) * (Omega(outer) - Omega(inner))
 
 So `I = Phi / W`, which is the formula of 0040.
 
+For equal angles, the band is empty and `s` is not defined. The luminous flux is then that of the inner cap alone. The formula gives the same result, because `cos(inner) - cos(outer)` is 0.
+
 Check: for the example, `W = 2 * pi * (0.1339746 + 0.3660254 / 3) = 1.608389` steradians. `I = 1000 / 1.608389 = 621.74` candelas.
 
 ## Code form
 
-[0040](../decisions/0040-lights.md) computes each term `1 - cos(a)` as `2 * sin(a / 2)^2`. The double-angle formula gives this form:
+The getter `luminousIntensity` of `SpotLightSource` computes each term `1 - cos(a)` as `2 * sin(a / 2)^2`, as 0040 decides. The double-angle formula gives this form:
 
 ```
 1 - cos(a) = 2 * sin(a / 2)^2

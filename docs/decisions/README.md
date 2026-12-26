@@ -1,4 +1,4 @@
-# Architecture Decision Records
+# Architecture decision records
 
 An architecture decision record (ADR) states one decision of the project together with its reasons. The format of an ADR follows [Michael Nygard, 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions). The text of an ADR follows [writing-style.md](../writing-style.md).
 
@@ -91,3 +91,4 @@ The index lists the number, the title, and the status of each ADR.
 | [0041](0041-color.md)                          | Color                                 | Proposed           |
 | [0042](0042-exposure.md)                       | Exposure                              | Proposed           |
 | [0043](0043-standard-material.md)              | Standard material                     | Proposed           |
+| [0044](0044-predefined-shapes.md)              | Predefined shapes                     | Proposed           |
