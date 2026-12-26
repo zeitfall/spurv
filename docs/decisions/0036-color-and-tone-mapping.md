@@ -5,86 +5,98 @@
 
 ## Context
 
-Milestone 6 introduces lights and a metallic-roughness material ([architecture.md](../architecture.md#milestones)). Lighting is computed in linear color, and its results exceed the range of a display. The renderer of milestone 3, however, draws a frame in one pass directly into the texture of the canvas, in the format that the browser prefers, and writes the output of a shader without any encoding. Before lights are written, it has to be decided where the renderer stores the result of the lighting, how it maps that result to the range of a display, how it encodes the result for the display, and which object selects the mapping.
+This ADR decides where the renderer stores the result of the lighting and how it maps this result to the range of a display. It also decides how the renderer encodes the result for the display and which object selects the mapping.
 
-The answers build on these decisions:
+Milestone 6 introduces lights and a metallic-roughness material ([architecture.md](../architecture.md#milestones)). The results of the lighting are linear colors that exceed the range of a display. The renderer of milestone 3 draws a frame in one pass directly into the texture of the canvas. This texture has the format that the browser prefers. The renderer of milestone 3 writes the output of a shader without any encoding.
 
-- [0004](0004-frame-phases.md), frame phases: the render phase executes the passes of a frame, and a frame graph replaces it later.
-- [0022](0022-render-device-resources.md), device resources: a texture is resized by a replacement, a resize to the current size does nothing, and the getter `version` reveals a replacement to a consumer that retains a bind group created from the texture.
+The decision builds on these ADRs:
+
+- [0004](0004-frame-phases.md), frame phases: the render phase executes the passes of a frame. A frame graph replaces this phase later.
+- [0022](0022-render-device-resources.md), device resources: a resize of a texture replaces the texture. A resize to the current size does nothing. The getter `version` reveals a replacement to a consumer that retains a bind group created from the texture.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is an object literal frozen with `Object.freeze`, from which its union type is derived.
-- [0028](0028-materials-and-shaders.md), shaders: a shader includes shared parts of WGSL code through a template literal, the variants of one shader require a new ADR, and the module `shaders` holds the code that the shaders of materials share with the renderer and lies below `materials`.
-- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates each pipeline when a frame first requires it and retains it, the result of the prepare phase is the frame resources, which hold the bind groups of a frame, and the prepare phase creates the bind group of the meshes again when their buffer is replaced.
-- [0038](0038-renderer-and-render-views.md), renderer: the renderer resizes its depth texture to the size of the canvas at the start of every `render`, a setting that can differ between two views of the same scene through the same camera is a member of `RenderView` and never mutable state of the renderer or a member of the camera, the extract phase is the only phase that reads the render view and its camera, and the clear color is a constant of the renderer.
-- [0039](0039-module-boundaries-and-layers.md), module boundaries: a module imports another module only from a lower layer, and `shaders` lies below `renderer`.
+- [0028](0028-materials-and-shaders.md), shaders: a shader includes shared parts of WGSL code through a template literal. The variants of one shader require a new ADR. The module `shaders` holds the code that the shaders of materials share, such as the declarations of the bind groups that the renderer creates. This module lies below `materials` and `renderer`.
+- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates the pipelines and retains them between frames. The result of the prepare phase is the frame resources, which hold the bind groups of a frame. The prepare phase creates the bind group of the meshes again when their buffer is replaced.
+- [0038](0038-renderer-and-render-views.md), renderer: the renderer resizes its depth texture to the size of the canvas at the start of every `render`. A setting that can differ between two views of the same scene through the same camera is a member of `RenderView`. Such a setting is never mutable state of the renderer or a member of the camera. The clear color is a member of `RenderView`. The extract phase is the only phase that reads the render view and its camera.
+- [0039](0039-module-boundaries-and-layers.md), module boundaries: a module imports another module only from a lower layer.
 
 ## Decision
 
 ### Color
 
-- Every shader computes in linear color. A material writes linear values, and every value that a shader reads from the HDR target is linear.
+- Every shader computes in linear color. A material therefore writes linear values.
 - The renderer encodes the color of a frame into sRGB once, when the frame reaches the canvas.
 
 ### HDR target
 
-- The main pass of a frame draws into an HDR target instead of the texture of the canvas. The HDR target is a texture of the format `rgba16float`, into which WebGPU renders, blends, and filters without an optional feature.
+- The main pass of a frame draws into the HDR target, a texture of the format `rgba16float`. WebGPU renders, blends, and filters this format without an optional feature.
 - The HDR target has the size of the canvas.
-- The HDR target holds exposed values. The exposure is applied where light is computed, before a value is written, and not in the tone mapping pass. In physical units, the luminance of a specular highlight of the sun or of the disk of the sun exceeds 65504, the largest value of a 16-bit float, so a value that is exposed only at the end of a frame can overflow the target. Filament applies the exposure at the same place and calls this pre-exposure (Filament documentation, section "Pre-exposed lights"), where it also keeps arithmetic in half precision within range. The shaders of the library compute in 32-bit floats, so only the storage of a value is at risk.
+- The HDR target holds linear, exposed values. The exposure is applied where light is computed, before a value is written.
+- The largest value of a 16-bit float is 65504. In physical units, the luminance of the disk of the sun or of a specular highlight of the sun exceeds this value. A luminance that is exposed only at the end of a frame can therefore overflow the HDR target.
+- Filament also applies the exposure where light is computed and calls this pre-exposure (Filament documentation, section "Pre-exposed lights"). In Filament, the pre-exposure also keeps arithmetic in 16-bit floats within range. The shaders of the library compute in 32-bit floats, so only the storage of a value is at risk.
 - The clear color is a linear value of the HDR target.
 - `RenderDevice` gains a method that creates a texture of a given size and format into which a pass renders and from which a shader reads.
 
 ### Tone mapping pass
 
-- A second render pass follows the main pass in the same command encoder. It reads the HDR target, applies the tone mapper of the render view, and writes the result into the canvas.
-- The pass draws one triangle that covers the canvas, and the vertex shader generates the triangle from the vertex index, so the pass binds no vertex buffer. The HDR target and the canvas have the same size, so the shader reads texels with `textureLoad` and requires no sampler.
-- The pipelines of the pass share a pipeline layout of their own, with one bind group that holds the HDR target. This layout does not concern the pipelines that draw the batches of materials, which [0043](0043-standard-material.md) decides.
-- The order of the two passes is fixed in the render phase.
-- The shader code of the pass belongs to the module `renderer`, since it is a part of the renderer and neither a material nor code that the shaders of materials share.
+- A second render pass, the tone mapping pass, follows the main pass in the same command encoder. The tone mapping pass reads the HDR target, applies the tone mapper of the render view, and writes the result into the canvas.
+- The tone mapping pass draws one triangle that covers the canvas. The vertex shader generates the triangle from the vertex index, so the pass binds no vertex buffer.
+- The HDR target and the canvas have the same size, so the shader reads texels with `textureLoad` and requires no sampler.
+- The pipelines of the tone mapping pass share a pipeline layout of their own, with one bind group that holds the HDR target. [0043](0043-standard-material.md) decides the layouts of the pipelines that draw the batches of materials.
+- The render phase fixes the order of the two passes.
+- The shader code of the tone mapping pass belongs to the module `renderer`, because it is a part of the renderer. This code is neither a material nor code that the shaders of materials share.
 
 ### Resources of a frame
 
-- The prepare phase owns the GPU resources of a frame: the depth texture, the HDR target, the bind group of the HDR target, and the pipelines of both passes. The render phase owns none of them and only encodes the passes.
-- At the start of every frame, the prepare phase resizes the depth texture and the HDR target to the size of the canvas, which `render` passes to it, and it creates the bind group of the HDR target again when the version of the HDR target changes.
-- The frame resources hold the views of the depth texture and of the HDR target, the bind group of the HDR target, and the pipeline of the tone mapper of the frame. The render phase builds the attachments of its passes from them.
-- The texture of the canvas is not a resource of the prepare phase, since the context of the canvas provides a new texture on every frame. The render phase obtains it from the context when it encodes the tone mapping pass.
+- The prepare phase owns the GPU resources of a frame. These resources include the depth texture, the HDR target, the bind group of the HDR target, and the pipelines of both passes. The render phase owns none of these resources and only encodes the passes.
+- On every frame, the prepare phase first resizes the depth texture and the HDR target to the size of the canvas. The method `render` passes this size to the prepare phase.
+- The prepare phase creates the bind group of the HDR target again when the version of the HDR target changes.
+- The frame resources hold the views of the depth texture and of the HDR target. The render phase builds the attachments of the main pass from these views.
+- The frame resources also hold the bind group of the HDR target and the pipeline of the tone mapper of the frame.
+- The prepare phase does not own the texture of the canvas, because the context of the canvas provides a new texture on every frame. The render phase obtains this texture from the context when it encodes the tone mapping pass.
 
 ### Encoding for the display
 
-- The context of the canvas is configured with the format that the browser prefers, which is `bgra8unorm` or `rgba8unorm`, and with the same format with the suffix `-srgb` in `viewFormats`. The context of a canvas accepts no format with this suffix as its own format.
-- The tone mapping pass writes into a view of the texture of the canvas in the `-srgb` format, and its pipelines target that format, so the GPU encodes every value with the sRGB transfer function as it writes the value.
+- The renderer configures the context of the canvas with the format that the browser prefers, which is `bgra8unorm` or `rgba8unorm`. The property `viewFormats` of the configuration holds the same format with the suffix `-srgb`. The context of a canvas accepts no format with this suffix as its own format.
+- The tone mapping pass writes into a view of the texture of the canvas in the `-srgb` format. The pipelines of the pass target that format, so the GPU encodes every value with the sRGB transfer function as it writes the value.
 
 ### Tone mappers
 
 - The module `renderer` provides the enum object `ToneMapper` with the values `PBR_NEUTRAL`, `ACES`, and `AGX`.
-- `RenderView` provides the getter `toneMapper` and the method `setToneMapper`, which throws a `RangeError` for a value that is not a `ToneMapper`, and a new render view uses `PBR_NEUTRAL`. The tone mapper is a setting of one view, as 0038 requires.
-- Each tone mapper implements one source. `PBR_NEUTRAL` implements the Khronos PBR Neutral tone mapper, `ACES` implements the fit by Stephen Hill of the ACES reference rendering transform and output transform, and `AGX` implements the polynomial approximation by Benjamin Wrensch of the AgX display transform by Troy Sobotka.
-- Each tone mapper is a variant of the shader of the pass: a complete shader that includes a part of shader code that all tone mappers share, and a lookup table of the module `renderer` maps each value of `ToneMapper` to its shader. The part and the shaders live in the file of the table ([code-style.md](../code-style.md#shaders)). The function of the table accepts a `ToneMapper`, so a value without a shader fails the type check.
-- The extract phase copies the tone mapper of the render view into the frame packet. The prepare phase creates one pipeline of the tone mapping pass for each tone mapper when a frame first requires that tone mapper, and it retains the pipeline.
+- `RenderView` provides the getter `toneMapper` and the method `setToneMapper`, because the tone mapper is a setting of one view (0038). The method throws a `RangeError` for a value that is not a `ToneMapper`.
+- A new render view uses `PBR_NEUTRAL`.
+- `PBR_NEUTRAL` implements the Khronos PBR Neutral tone mapper.
+- `ACES` implements the fit by Stephen Hill of the ACES reference rendering transform and output transform.
+- `AGX` implements the polynomial approximation by Benjamin Wrensch of the AgX display transform by Troy Sobotka.
+- The shader of the tone mapping pass has one variant for each tone mapper. Each variant is a complete shader that includes a part of shader code that all tone mappers share.
+- A lookup table of the module `renderer` maps each value of `ToneMapper` to its shader. The shared part and the shaders live in the file of the table ([code-style.md](../code-style.md#shaders)).
+- The function that reads the table accepts a `ToneMapper`, so a value without a shader fails the type check.
+- The extract phase copies the tone mapper of the render view into the frame packet.
+- The prepare phase creates the pipeline of a tone mapper when a frame first requires that tone mapper, and retains the pipeline.
 
 ### Rejected alternatives
 
-- Encoding in the shader of the tone mapping pass: the shader would repeat the sRGB transfer function that the GPU already implements and with which it decodes the textures of milestone 7.
-- The format `rg11b10ufloat` for the HDR target: it halves the memory, but it renders only with the optional feature `rg11b10ufloat-renderable`.
-- Tone mapping in the shader of each material: a blended surface would mix values that are already mapped, and later passes over the image of a frame, such as bloom, require the values before the mapping.
+- Encoding in the shader of the tone mapping pass: the shader would repeat the sRGB transfer function, which the GPU already implements. The GPU also decodes the textures of milestone 7 with this function.
+- The format `rg11b10ufloat` for the HDR target: a pass renders into this format only with the optional feature `rg11b10ufloat-renderable`. The format would halve the memory of the HDR target.
+- Tone mapping in the shader of each material: a blended surface would mix values that are already mapped. Later passes over the image of a frame, such as bloom, also require the values before the mapping.
 - Exposure in the tone mapping pass: the HDR target would hold values that overflow it.
-- A single tone mapper as a constant of the renderer: no tone mapper suits every scene, since PBR Neutral preserves the base colors of materials, whereas AgX keeps the highlights of a scene with high contrast natural.
-- A tone mapper as an option of the renderer: it would apply to every view of the renderer, which 0038 excludes for a setting of a view.
+- A single tone mapper as a constant of the renderer: no tone mapper suits every scene. PBR Neutral preserves the base colors of materials, whereas AgX keeps the highlights of a scene with high contrast natural.
+- A tone mapper as an option of the renderer: it would apply to every view of the renderer. 0038 excludes this for a setting of a view.
 - One pipeline for all tone mappers, which selects the tone mapper by a uniform value: every new tone mapper would enlarge a shader that all tone mappers share.
-- The shaders of the tone mappers in the module `shaders`, so that one module holds all shader code except that of materials: `shaders` cannot import `ToneMapper`, so the table would remain in `renderer` and select shaders that another module exports only for it, although they share nothing with materials.
+- The shaders of the tone mappers in the module `shaders`, so that one module holds all shader code except that of materials: `shaders` cannot import `ToneMapper`, so the table would remain in `renderer`. The module `shaders` would then export these shaders only for the table, although they share nothing with materials.
 - The part that all tone mappers share in a file of its own: no file other than the file of the table includes it.
-- The HDR target and its bind group in the render phase, beside the depth texture of milestone 3: the prepare phase, which creates the pipelines of the tone mapping pass, and the render phase, which would create the bind group, would share the bind group layout of the pass, and bind groups would be created in two phases.
-- The depth texture in the render phase and the HDR target in the prepare phase: two textures that are resized together would be resized in two phases, and the ownership of the resources of a frame would follow no single rule.
+- The HDR target and its bind group in the render phase, beside the depth texture of milestone 3: the prepare phase and the render phase would share the bind group layout of the tone mapping pass. The prepare phase requires this layout for the pipelines, and the render phase would require it for the bind group. Two phases would also create bind groups.
+- The depth texture in the render phase and the HDR target in the prepare phase: two phases would resize two textures that always change their size together. The ownership of the resources of a frame would also follow no single rule.
 
 ## Consequences
 
 - The colors of `NormalMaterial` pass through the tone mapping and the encoding, so the examples `03-renderer`, `04-input`, and `05-controllers` appear lighter and paler.
-- A clear color whose channels are all 1 appears as a light gray of about 240 out of 255 after `PBR_NEUTRAL` and the encoding.
-- Every frame costs a second pass and the memory of the HDR target, 8 bytes per pixel or about 16 MB for a canvas of 1920 by 1080 pixels.
-- The pipelines of the materials target `rgba16float` instead of the format of the canvas.
-- The depth texture moves from the render phase to the prepare phase, which therefore receives the size of the canvas.
-- A later pass, such as bloom, adds its resources to the prepare phase and to the frame resources, and the render phase gains only the encoding of the pass.
+- A clear color whose components are all 1 appears as a light gray of about 240 out of 255 after `PBR_NEUTRAL` and the encoding.
+- Every frame costs a second pass and the memory of the HDR target. This memory is 8 bytes per pixel, or about 17 MB for a canvas of 1920 by 1080 pixels.
+- The pipelines of the materials target `rgba16float`, so they no longer depend on the format of the canvas.
+- The depth texture moves from the render phase to the prepare phase.
+- A later pass, such as bloom, adds its resources to the prepare phase and to the frame resources. The render phase gains only the encoding of that pass.
 - The multisampling of milestone 7 resolves into the HDR target before the tone mapping pass.
 - A frame graph is introduced only when the set of passes stops being fixed.
-- The format `rg11b10ufloat` for the HDR target is reconsidered on measurements.
-- The form of the exposure is decided in an ADR of its own, after the decision on lights.
-- A tone mapper that a consumer defines is not supported, since it would require a public contract for the WGSL of the pass. It requires a new ADR.
-- The acronyms `PBR`, `SRGB`, and `ACES` and the name `AgX` join the vocabulary of [api-conventions.md](../api-conventions.md#vocabulary), and the sources of the tone mappers join [references.md](../references.md).
+- [0042](0042-exposure.md) decides which object holds the exposure and which quantities control it.
+- The library does not support a tone mapper that a consumer defines. Such a tone mapper would require a public contract for the WGSL of the tone mapping pass, so it requires a new ADR.
+- The acronyms `PBR`, `SRGB`, and `ACES` and the name `AgX` join the vocabulary of [api-conventions.md](../api-conventions.md#vocabulary). The sources of the tone mappers join [references.md](../references.md).

@@ -7,7 +7,7 @@
 
 [0020](0020-gpu-layer-scope.md) gives the module `gpu` a class of the device, which acquires the adapter and the device and surfaces GPU errors, and through which the renderer creates its resources. It leaves the form of that class open.
 
-Several properties of WebGPU shape this form. The acquisition of an adapter and a device is asynchronous, whereas a constructor cannot be. Most GPU errors arrive asynchronously, through the `uncapturederror` event and the `lost` promise, so they cannot be thrown at the call that caused them, and yet [api-conventions.md](../api-conventions.md#gpu-errors) requires that they reach the caller. A shader module is returned at once even when its WGSL is invalid, and the details of the failure are available only through the asynchronous `getCompilationInfo`. Finally, `GPUDevice.destroy` resolves the same `lost` promise as an unexpected loss, and only the `reason` of the result distinguishes the two.
+Several properties of WebGPU shape this form. The acquisition of an adapter and a device is asynchronous, whereas a constructor cannot be. Most GPU errors arrive asynchronously, through the `uncapturederror` event and the `lost` promise, so they cannot be thrown at the call that caused them, and yet [api-conventions.md](../api-conventions.md#webgpu) requires that they reach the caller. A shader module is returned at once even when its WGSL is invalid, and the details of the failure are available only through the asynchronous `getCompilationInfo`. Finally, `GPUDevice.destroy` resolves the same `lost` promise as an unexpected loss, and only the `reason` of the result distinguishes the two.
 
 ## Decision
 

@@ -62,4 +62,4 @@ Check: <the result for the example, computed in this form>.
 - **Steps** derive one fact each, from the assumptions, from earlier steps by number, or from a theorem or lemma by name. The heading of a step states its fact, so the headings alone read as the outline of the derivation. Each algebraic transformation is shown on its own line.
 - **Check** ends each step. It gives every value that it computes, so that a calculator reproduces each one.
 - **Code form** is present only when the code evaluates a form other than the formula of the ADR. Its check reproduces the result of the header.
-- **Proofs** holds the proof of each theorem or lemma that a step uses and that the prerequisites do not cover. A step links to the proof instead of containing it. The section is omitted when it is empty.
+- **Proofs** holds the proof of each theorem or lemma that a step uses and that the prerequisites do not cover. A step links to the proof. The section is omitted when it is empty.

@@ -14,7 +14,7 @@ The answers build on these decisions:
 - [0014](0014-scene-and-scene-nodes.md), scene: `scene.update()` is the single entry point of the update pass of a frame, the traversal is recursive and implemented in `SceneNode`, and a move to data-oriented storage changes only the internals behind `scene.update()`.
 - [0033](0033-scene-component-lifecycle.md), lifecycle: `scene.update(time)` passes the duration of a frame to the components, the pass calls `update` of the components before it updates the world matrices, and a component that requires the current world matrix of a node calls `node.updateWorldMatrix()`.
 - [0031](0031-input-system.md) and [0032](0032-input-devices.md), drivers: the system reaches the functions of a device, a source, or a trigger that a consumer must not call through a driver, an object of those functions that the instance registers in a side table of the module when it is created.
-- [code-style.md](../code-style.md#side-tables), side tables: a side table holds private state that several classes of one module share.
+- [code-style.md](../code-style.md#lookup-tables-and-side-tables), side tables: a side table holds private state that several classes of one module share.
 
 Bevy, the architectural reference of the project, propagates the transforms of all entities in systems of the schedule `PostUpdate`. An entity offers no method that propagates the transforms through its descendants, and the system parameter `TransformHelper` computes the global transform of a single entity on demand.
 

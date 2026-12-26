@@ -20,19 +20,19 @@ Each statement names a rule of the code style and gives its reason.
 ### Imports and exports
 
 - A statement whose names are all used as types is written as `import type { ... }` ([code-style.md](../code-style.md#imports)). Under `verbatimModuleSyntax`, a statement whose names all carry the inline `type` modifier remains an import without names, and it still loads its source at run time.
-- Runtime imports between the files of one module never form a cycle ([code-style.md](../code-style.md#imports)), and scratch variables follow the classes of their file ([code-style.md](../code-style.md#file-structure)). A class cannot be used before its declaration has been evaluated, and a cycle can expose a class to code that runs earlier.
+- Runtime imports between the files of one module never form a cycle ([code-style.md](../code-style.md#imports)), and scratch variables follow the classes of their file ([code-style.md](../code-style.md#files)). A class cannot be used before its declaration has been evaluated, and a cycle can expose a class to code that runs earlier.
 - The tag `@internal` stands on the re-export and never on the declaration ([code-style.md](../code-style.md#exports)). `stripInternal` would remove a tagged declaration, and the declaration files would then export a name whose declaration is missing.
 
 ### Module scope
 
 - Module-level state outside the permitted forms is forbidden ([code-style.md](../code-style.md#module-scope)). Such state is shared by every instance of a system and by every test, whereas each entry of a side table belongs to its key and is released together with it.
-- The file of a lookup table or a side table exports functions and never the table ([code-style.md](../code-style.md#lookup-tables)). No other file can then perform an operation on the table that the module does not require.
+- The file of a lookup table or a side table exports functions and never the table ([code-style.md](../code-style.md#lookup-tables-and-side-tables)). No other file can then perform an operation on the table that the module does not require.
 
 ### Classes
 
-- A class has no setters, and a property is assigned through a `set` method ([code-style.md](../code-style.md#accessors-and-methods)). In plain JavaScript, an assignment to a misspelled property creates a new property without an error, whereas a call to a misspelled method throws. The form of a call also shows that the assignment can validate its argument and throw.
-- A constructor never calls a public or `protected` method of `this` ([code-style.md](../code-style.md#fields-and-initialization)). While the constructor of a base class runs, the fields of a subclass have not yet been assigned.
-- A value type that stores its components in an array keeps the array in a `#private` field behind a getter ([code-style.md](../code-style.md#fields-and-initialization)). The components remain public, while the array itself cannot be replaced.
+- A class has no setters, and a property is assigned through a `set` method ([code-style.md](../code-style.md#classes-and-functions)). In plain JavaScript, an assignment to a misspelled property creates a new property without an error, whereas a call to a misspelled method throws. The form of a call also shows that the assignment can validate its argument and throw.
+- A constructor never calls a public or `protected` method of `this` ([code-style.md](../code-style.md#classes-and-functions)). While the constructor of a base class runs, the fields of a subclass have not yet been assigned.
+- A value type that stores its components in an array keeps the array in a `#private` field behind a getter ([code-style.md](../code-style.md#classes-and-functions)). The components remain public, while the array itself cannot be replaced.
 
 ### Shaders
 
