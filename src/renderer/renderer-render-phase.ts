@@ -1,6 +1,12 @@
 import type { RenderDevice } from '../gpu/index.ts';
 
-import type { RenderFrameResources, RenderFrameDrawList } from './types.ts';
+import { ShaderBindGroupIndex } from '../shaders/index.ts';
+
+import type {
+    RenderFramePacket,
+    RenderFrameResources,
+    RenderFrameDrawList,
+} from './types.ts';
 
 class RendererRenderPhase {
     #renderDevice: RenderDevice;
@@ -23,7 +29,7 @@ class RendererRenderPhase {
         this.#hdrColorAttachment = {
             // @ts-expect-error TS2322: Each frame assigns the view of the HDR texture from its frame resources.
             view: null,
-            clearValue: [1, 1, 1, 1],
+            clearValue: [0, 0, 0, 1],
             loadOp: 'clear',
             storeOp: 'store',
         };
@@ -57,10 +63,14 @@ class RendererRenderPhase {
         };
     }
 
-    execute(frameResources: RenderFrameResources, frameDrawList: RenderFrameDrawList) {
+    execute(
+        framePacket: RenderFramePacket,
+        frameResources: RenderFrameResources,
+        frameDrawList: RenderFrameDrawList,
+    ) {
         const commandEncoder = this.#renderDevice.createCommandEncoder();
 
-        this.#encodeMainRenderPass(commandEncoder, frameResources, frameDrawList);
+        this.#encodeMainRenderPass(commandEncoder, framePacket, frameResources, frameDrawList);
         this.#encodeToneMappingRenderPass(commandEncoder, frameResources);
 
         this.#renderDevice.submitCommandBuffers(commandEncoder.finish());
@@ -68,24 +78,30 @@ class RendererRenderPhase {
 
     #encodeMainRenderPass(
         commandEncoder: GPUCommandEncoder,
+        framePacket: RenderFramePacket,
         frameResources: RenderFrameResources,
         frameDrawList: RenderFrameDrawList,
     ) {
         this.#hdrColorAttachment.view = frameResources.hdrTextureView;
+        // @ts-expect-error TS2345: Argument of type 'GPUColor | undefined' is not assignable to parameter of type 'ArrayLike<number>'.
+        framePacket.clearColor.writeToArray(this.#hdrColorAttachment.clearValue);
+
         this.#depthStencilAttachment.view = frameResources.depthTextureView;
 
         const renderPass = commandEncoder.beginRenderPass(this.#mainRenderPassDescriptor);
 
-        renderPass.setBindGroup(0, frameResources.cameraBindGroup);
-        renderPass.setBindGroup(1, frameResources.meshBindGroup);
+        renderPass.setBindGroup(ShaderBindGroupIndex.CAMERA, frameResources.cameraBindGroup);
+        renderPass.setBindGroup(ShaderBindGroupIndex.INSTANCES, frameResources.instanceBindGroup);
+        renderPass.setBindGroup(ShaderBindGroupIndex.LIGHTS, frameResources.lightsBindGroup);
 
         this.#boundVertexBuffers.length = 0;
 
         let boundRenderPipeline: GPURenderPipeline | null = null;
+        let boundMaterialBindGroup: GPUBindGroup | null = null;
         let boundIndexBuffer: GPUBuffer | null = null;
 
         for (let drawIndex = 0; drawIndex < frameDrawList.drawCount; drawIndex++) {
-            const meshIndex = frameDrawList.drawIndexToMeshIndex[drawIndex];
+            const instanceIndex = frameDrawList.drawIndexToInstanceIndex[drawIndex];
             const batchIndex = frameDrawList.drawIndexToBatchIndex[drawIndex];
             const batchRecord = frameResources.batchRecords[batchIndex];
 
@@ -93,6 +109,12 @@ class RendererRenderPhase {
                 renderPass.setPipeline(batchRecord.renderPipeline);
 
                 boundRenderPipeline = batchRecord.renderPipeline;
+            }
+
+            if (batchRecord.materialBindGroup !== null && boundMaterialBindGroup !== batchRecord.materialBindGroup) {
+                renderPass.setBindGroup(ShaderBindGroupIndex.MATERIAL, batchRecord.materialBindGroup);
+
+                boundMaterialBindGroup = batchRecord.materialBindGroup;
             }
 
             const vertexBufferCount = batchRecord.vertexBuffers.length;
@@ -108,7 +130,7 @@ class RendererRenderPhase {
             }
 
             if (batchRecord.indexBuffer === null || batchRecord.indexFormat === null) {
-                renderPass.draw(batchRecord.drawCount, 1, 0, meshIndex);
+                renderPass.draw(batchRecord.drawCount, 1, 0, instanceIndex);
             }
             else {
                 if (boundIndexBuffer !== batchRecord.indexBuffer) {
@@ -117,7 +139,7 @@ class RendererRenderPhase {
                     boundIndexBuffer = batchRecord.indexBuffer;
                 }
 
-                renderPass.drawIndexed(batchRecord.drawCount, 1, 0, 0, meshIndex);
+                renderPass.drawIndexed(batchRecord.drawCount, 1, 0, 0, instanceIndex);
             }
         }
 

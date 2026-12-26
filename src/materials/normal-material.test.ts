@@ -3,10 +3,11 @@ import { describe, it } from 'node:test';
 
 import { VertexAttributeName } from '../geometry/index.ts';
 
-import { CAMERA_SHADER_CODE, MESHES_SHADER_CODE } from '../shaders/index.ts';
+import { CAMERA_SHADER_CODE, INSTANCES_SHADER_CODE } from '../shaders/index.ts';
 
 import { Material } from './material.ts';
 import { NormalMaterial } from './normal-material.ts';
+import { getMaterialDriver } from './material-drivers.ts';
 
 describe('NormalMaterial', () => {
     describe('constructor()', () => {
@@ -14,6 +15,10 @@ describe('NormalMaterial', () => {
             const material = new NormalMaterial();
 
             assert.ok(material instanceof Material);
+        });
+
+        it('creates a material without a driver', () => {
+            assert.equal(getMaterialDriver(new NormalMaterial()), null);
         });
     });
 
@@ -41,6 +46,18 @@ describe('NormalMaterial', () => {
             ]);
         });
 
+        it('states a size of 0 for its parameters', () => {
+            const material = new NormalMaterial();
+
+            assert.equal(material.shader.parametersByteSize, 0);
+        });
+
+        it('requires no lights', () => {
+            const material = new NormalMaterial();
+
+            assert.equal(material.shader.requiresLights, false);
+        });
+
         it('reads the position at the location 0 and the normal at the location 1', () => {
             const material = new NormalMaterial();
 
@@ -48,11 +65,11 @@ describe('NormalMaterial', () => {
             assert.match(material.shader.code, /@location\(1\)\s+normal\s+: vec3f/);
         });
 
-        it('includes the shared code of the camera and of the meshes', () => {
+        it('includes the shared code of the camera and of the instances', () => {
             const material = new NormalMaterial();
 
             assert.ok(material.shader.code.includes(CAMERA_SHADER_CODE));
-            assert.ok(material.shader.code.includes(MESHES_SHADER_CODE));
+            assert.ok(material.shader.code.includes(INSTANCES_SHADER_CODE));
         });
 
         it('defines the entry points of the vertex stage and of the fragment stage', () => {

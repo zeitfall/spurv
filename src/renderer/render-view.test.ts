@@ -32,6 +32,13 @@ describe('RenderView', () => {
             assert.equal(renderView.camera, camera);
         });
 
+        it('creates a render view with a clear color of its own that is a dark gray', () => {
+            const { clearColor } = new RenderView(new Scene(), createCamera());
+
+            assert.deepEqual([clearColor.r, clearColor.g, clearColor.b], [0.03125, 0.03125, 0.03125]);
+            assert.notEqual(new RenderView(new Scene(), createCamera()).clearColor, clearColor);
+        });
+
         it('creates a render view with the tone mapper PBR_NEUTRAL', () => {
             const renderView = new RenderView(new Scene(), createCamera());
 

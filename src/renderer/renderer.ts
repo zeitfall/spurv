@@ -146,7 +146,7 @@ class Renderer {
         const frameResources = this.#preparePhase.execute(framePacket, canvasWidth, canvasHeight);
         const frameDrawList = this.#queuePhase.execute(framePacket, frameResources);
 
-        this.#renderPhase.execute(frameResources, frameDrawList);
+        this.#renderPhase.execute(framePacket, frameResources, frameDrawList);
     }
 
     /**

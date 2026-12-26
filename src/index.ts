@@ -78,6 +78,9 @@ export {
 export {
     Geometry,
     VertexAttribute,
+    createBoxGeometry,
+    createPlaneGeometry,
+    createSphereGeometry,
     VertexAttributeName,
     VertexFormat,
 } from './geometry/index.ts';
@@ -94,7 +97,12 @@ export {
 
 export type { ShaderDescriptor } from './shaders/index.ts';
 
-export { Material, NormalMaterial } from './materials/index.ts';
+export {
+    Material,
+    NormalMaterial,
+    StandardMaterial,
+    type MaterialShaderDescriptor,
+} from './materials/index.ts';
 
 export { Mesh } from './meshes/index.ts';
 

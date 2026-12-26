@@ -3,11 +3,12 @@ import { VertexAttributeName } from '../geometry/index.ts';
 import {
     getVertexAttributeShaderLocation,
     CAMERA_SHADER_CODE,
-    MESHES_SHADER_CODE,
-    type ShaderDescriptor,
+    INSTANCES_SHADER_CODE,
 } from '../shaders/index.ts';
 
 import { Material } from './material.ts';
+
+import type { MaterialShaderDescriptor } from './types.ts';
 
 /**
  * A material that colors a surface by the direction of its normal.
@@ -27,7 +28,7 @@ const NORMAL_LOCATION = getVertexAttributeShaderLocation(VertexAttributeName.NOR
 const NORMAL_MATERIAL_SHADER_CODE = `
     ${CAMERA_SHADER_CODE}
 
-    ${MESHES_SHADER_CODE}
+    ${INSTANCES_SHADER_CODE}
 
     struct VertexStageInput {
         @builtin(instance_index)        instanceIndex : u32,
@@ -44,26 +45,35 @@ const NORMAL_MATERIAL_SHADER_CODE = `
     fn vertexStage(input : VertexStageInput) -> VertexStageOutput {
         var output : VertexStageOutput;
 
-        let mesh            = meshes[input.instanceIndex];
-        let meshWorldMatrix = mesh.worldMatrix;
+        let instance            = instances[input.instanceIndex];
+        let instanceWorldMatrix = instance.worldMatrix;
 
-        output.position    = camera.viewProjectionMatrix * meshWorldMatrix * vec4f(input.position, 1.0);
-        output.worldNormal = (meshWorldMatrix * vec4f(input.normal, 0.0)).xyz;
+        output.position    = camera.viewProjectionMatrix * instanceWorldMatrix * vec4f(input.position, 1.0);
+        output.worldNormal = computeWorldNormal(instanceWorldMatrix, input.normal);
 
         return output;
     }
 
     @fragment
     fn fragmentStage(input : VertexStageOutput) -> @location(0) vec4f {
-        return vec4f(0.5 * normalize(input.worldNormal) + 0.5, 1.0);
+        var worldNormal       = input.worldNormal;
+        let worldNormalLength = length(worldNormal);
+
+        if (worldNormalLength > 0.0) {
+            worldNormal /= worldNormalLength;
+        }
+
+        return vec4f(0.5 * worldNormal + 0.5, 1.0);
     }
 `;
 
-const NORMAL_MATERIAL_SHADER: Readonly<ShaderDescriptor> = Object.freeze({
+const NORMAL_MATERIAL_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
     code: NORMAL_MATERIAL_SHADER_CODE,
     vertexStageEntryPoint: 'vertexStage',
     fragmentStageEntryPoint: 'fragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION, VertexAttributeName.NORMAL]),
+    parametersByteSize: 0,
+    requiresLights: false,
 });
 
 export { NormalMaterial };

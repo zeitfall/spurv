@@ -8,7 +8,7 @@ class RendererQueuePhase {
     #renderPipelineToBatchCount: Map<GPURenderPipeline, number>;
     #sortedBatchIndices: number[];
 
-    #batchIndexToMeshCount: number[];
+    #batchIndexToInstanceCount: number[];
     #batchIndexToDrawOffset: number[];
 
     #frameDrawList: RenderFrameDrawList;
@@ -17,19 +17,19 @@ class RendererQueuePhase {
         this.#renderPipelineToBatchCount = new Map();
         this.#sortedBatchIndices = [];
 
-        this.#batchIndexToMeshCount = [];
+        this.#batchIndexToInstanceCount = [];
         this.#batchIndexToDrawOffset = [];
 
         this.#frameDrawList = {
             drawCount: 0,
-            drawIndexToMeshIndex: [],
+            drawIndexToInstanceIndex: [],
             drawIndexToBatchIndex: [],
         };
     }
 
     execute(framePacket: RenderFramePacket, frameResources: RenderFrameResources) {
         this.#sortBatches(frameResources);
-        this.#sortMeshes(framePacket);
+        this.#sortInstances(framePacket);
 
         return this.#frameDrawList;
     }
@@ -67,40 +67,40 @@ class RendererQueuePhase {
         }
     }
 
-    // Step 2: a counting sort of the meshes, in which the batches are the buckets, taken in the order of step 1.
-    #sortMeshes(framePacket: RenderFramePacket) {
-        this.#batchIndexToMeshCount.length = this.#sortedBatchIndices.length;
-        this.#batchIndexToMeshCount.fill(0);
+    // Step 2: a counting sort of the instances, in which the batches are the buckets, taken in the order of step 1.
+    #sortInstances(framePacket: RenderFramePacket) {
+        this.#batchIndexToInstanceCount.length = this.#sortedBatchIndices.length;
+        this.#batchIndexToInstanceCount.fill(0);
 
-        const meshCount = framePacket.meshCount;
+        const instanceCount = framePacket.instanceCount;
 
-        // Counts the meshes of each batch.
-        for (let meshIndex = 0; meshIndex < meshCount; meshIndex++) {
-            const batchIndex = framePacket.meshIndexToBatchIndex[meshIndex];
+        // Counts the instances of each batch.
+        for (let instanceIndex = 0; instanceIndex < instanceCount; instanceIndex++) {
+            const batchIndex = framePacket.instanceIndexToBatchIndex[instanceIndex];
 
-            this.#batchIndexToMeshCount[batchIndex]++;
+            this.#batchIndexToInstanceCount[batchIndex]++;
         }
 
-        let precedingMeshCount = 0;
+        let precedingInstanceCount = 0;
 
-        // Computes the position at which the meshes of each batch begin, visiting the batches in sorted order.
+        // Computes the position at which the instances of each batch begin, visiting the batches in sorted order.
         for (const batchIndex of this.#sortedBatchIndices) {
-            this.#batchIndexToDrawOffset[batchIndex] = precedingMeshCount;
+            this.#batchIndexToDrawOffset[batchIndex] = precedingInstanceCount;
 
-            precedingMeshCount += this.#batchIndexToMeshCount[batchIndex];
+            precedingInstanceCount += this.#batchIndexToInstanceCount[batchIndex];
         }
 
-        // Places each mesh at the next free position of its batch.
-        for (let meshIndex = 0; meshIndex < meshCount; meshIndex++) {
-            const batchIndex = framePacket.meshIndexToBatchIndex[meshIndex];
+        // Places each instance at the next free position of its batch.
+        for (let instanceIndex = 0; instanceIndex < instanceCount; instanceIndex++) {
+            const batchIndex = framePacket.instanceIndexToBatchIndex[instanceIndex];
             const drawIndex = this.#batchIndexToDrawOffset[batchIndex];
 
-            this.#frameDrawList.drawIndexToMeshIndex[drawIndex] = meshIndex;
+            this.#frameDrawList.drawIndexToInstanceIndex[drawIndex] = instanceIndex;
             this.#frameDrawList.drawIndexToBatchIndex[drawIndex] = batchIndex;
             this.#batchIndexToDrawOffset[batchIndex] = drawIndex + 1;
         }
 
-        this.#frameDrawList.drawCount = meshCount;
+        this.#frameDrawList.drawCount = instanceCount;
     }
 }
 

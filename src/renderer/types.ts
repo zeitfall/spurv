@@ -1,3 +1,5 @@
+import type { Color } from '../math/index.ts';
+
 import type { Geometry } from '../geometry/index.ts';
 
 import type { Material } from '../materials/index.ts';
@@ -13,6 +15,7 @@ interface RenderBatch {
 
 interface RenderBatchRecord {
     renderPipeline: GPURenderPipeline;
+    materialBindGroup: GPUBindGroup | null;
     vertexBuffers: GPUBuffer[];
     indexBuffer: GPUBuffer | null;
     indexFormat: GPUIndexFormat | null;
@@ -20,12 +23,20 @@ interface RenderBatchRecord {
 }
 
 interface RenderFramePacket {
+    clearColor: Color;
     toneMapper: ToneMapper;
-    cameraViewProjectionArray: Float32Array;
-    meshCount: number;
-    meshWorldMatrixArray: Float32Array;
-    meshIndexToBatchIndex: number[];
+    cameraUniformArray: Float32Array;
+    instanceCount: number;
+    instanceWorldMatrixArray: Float32Array;
+    instanceIndexToBatchIndex: number[];
     batches: RenderBatch[];
+    ambientLuminance: Color;
+    directionalLightCount: number;
+    directionalLightArray: Float32Array;
+    pointLightCount: number;
+    pointLightArray: Float32Array;
+    spotLightCount: number;
+    spotLightArray: Float32Array;
 }
 
 interface RenderFrameResources {
@@ -33,14 +44,15 @@ interface RenderFrameResources {
     hdrTextureBindGroup: GPUBindGroup;
     depthTextureView: GPUTextureView;
     cameraBindGroup: GPUBindGroup;
-    meshBindGroup: GPUBindGroup;
+    instanceBindGroup: GPUBindGroup;
     batchRecords: RenderBatchRecord[];
+    lightsBindGroup: GPUBindGroup;
     toneMappingRenderPipeline: GPURenderPipeline;
 }
 
 interface RenderFrameDrawList {
     drawCount: number;
-    drawIndexToMeshIndex: number[];
+    drawIndexToInstanceIndex: number[];
     drawIndexToBatchIndex: number[];
 }
 

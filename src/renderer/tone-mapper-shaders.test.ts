@@ -9,10 +9,7 @@ const TONE_MAPPERS = Object.freeze(Object.values(ToneMapper));
 describe('getToneMapperShader()', () => {
     it('returns a frozen shader for each tone mapper', () => {
         for (const toneMapper of TONE_MAPPERS) {
-            const toneMapperShader = getToneMapperShader(toneMapper);
-
-            assert.equal(Object.isFrozen(toneMapperShader), true);
-            assert.equal(Object.isFrozen(toneMapperShader.requiredAttributeNames), true);
+            assert.equal(Object.isFrozen(getToneMapperShader(toneMapper)), true);
         }
     });
 
@@ -22,9 +19,13 @@ describe('getToneMapperShader()', () => {
         assert.equal(new Set(toneMapperShaderCodes).size, TONE_MAPPERS.length);
     });
 
-    it('returns shaders that require no vertex attributes', () => {
+    it('returns shaders without the properties that only the shader of a material has', () => {
         for (const toneMapper of TONE_MAPPERS) {
-            assert.deepEqual(getToneMapperShader(toneMapper).requiredAttributeNames, []);
+            assert.deepEqual(Object.keys(getToneMapperShader(toneMapper)), [
+                'code',
+                'vertexStageEntryPoint',
+                'fragmentStageEntryPoint',
+            ]);
         }
     });
 

@@ -14,6 +14,7 @@ const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
  * @remarks The device is destroyed and the GPU object of the package is released when the tests of the suite or the
  * test that calls this function end.
  * @remarks An uncaptured GPU error or a failed compilation of a shader fails the running test.
+ * @remarks The queue of the device accepts a `DataView` as a browser does, although the package rejects it.
  */
 async function createTestRenderDevice() {
     Object.assign(globalThis, globals);
@@ -27,6 +28,8 @@ async function createTestRenderDevice() {
     }
 
     const gpuDevice = await gpuAdapter.requestDevice();
+
+    acceptDataViews(gpuDevice.queue);
 
     const renderDevice = new RenderDevice(gpuDevice, PREFERRED_CANVAS_FORMAT);
 
@@ -48,6 +51,18 @@ async function createTestRenderDevice() {
     });
 
     return renderDevice;
+}
+
+function acceptDataViews(queue: GPUQueue) {
+    const writeBuffer = queue.writeBuffer.bind(queue);
+
+    queue.writeBuffer = (buffer, bufferOffset, data, dataOffset, size) => {
+        if (data instanceof DataView) {
+            data = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        }
+
+        writeBuffer(buffer, bufferOffset, data, dataOffset, size);
+    };
 }
 
 export { createTestRenderDevice };

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Color } from '../math/index.ts';
+
 import { RendererQueuePhase } from './renderer-queue-phase.ts';
 import { ToneMapper } from './tone-mapper.ts';
 
@@ -14,14 +16,22 @@ function createRenderPipeline() {
     return {} as unknown as GPURenderPipeline;
 }
 
-function createFramePacket(meshIndexToBatchIndex: number[]) {
+function createFramePacket(instanceIndexToBatchIndex: number[]) {
     const framePacket: RenderFramePacket = {
+        clearColor: new Color(),
         toneMapper: ToneMapper.PBR_NEUTRAL,
-        cameraViewProjectionArray: new Float32Array(16),
-        meshCount: meshIndexToBatchIndex.length,
-        meshWorldMatrixArray: new Float32Array(16 * meshIndexToBatchIndex.length),
-        meshIndexToBatchIndex,
+        cameraUniformArray: new Float32Array(20),
+        instanceCount: instanceIndexToBatchIndex.length,
+        instanceWorldMatrixArray: new Float32Array(16 * instanceIndexToBatchIndex.length),
+        instanceIndexToBatchIndex,
         batches: [],
+        ambientLuminance: new Color(),
+        directionalLightCount: 0,
+        directionalLightArray: new Float32Array(64),
+        pointLightCount: 0,
+        pointLightArray: new Float32Array(64),
+        spotLightCount: 0,
+        spotLightArray: new Float32Array(128),
     };
 
     return framePacket;
@@ -33,14 +43,16 @@ function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
         hdrTextureBindGroup: {} as unknown as GPUBindGroup,
         depthTextureView: {} as unknown as GPUTextureView,
         cameraBindGroup: {} as unknown as GPUBindGroup,
-        meshBindGroup: {} as unknown as GPUBindGroup,
+        instanceBindGroup: {} as unknown as GPUBindGroup,
         batchRecords: batchRenderPipelines.map((renderPipeline) => ({
             renderPipeline,
+            materialBindGroup: null,
             vertexBuffers: [],
             indexBuffer: null,
             indexFormat: null,
             drawCount: 0,
         })),
+        lightsBindGroup: {} as unknown as GPUBindGroup,
         toneMappingRenderPipeline: createRenderPipeline(),
     };
 
@@ -49,7 +61,7 @@ function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
 
 function readDraws(frameDrawList: RenderFrameDrawList) {
     return {
-        meshIndices: frameDrawList.drawIndexToMeshIndex.slice(0, frameDrawList.drawCount),
+        instanceIndices: frameDrawList.drawIndexToInstanceIndex.slice(0, frameDrawList.drawCount),
         batchIndices: frameDrawList.drawIndexToBatchIndex.slice(0, frameDrawList.drawCount),
     };
 }
@@ -67,7 +79,7 @@ describe('RendererQueuePhase', () => {
             assert.equal(frameDrawListA, frameDrawListB);
         });
 
-        it('reports no draws for a frame without meshes', () => {
+        it('reports no draws for a frame without instances', () => {
             const queuePhase = new RendererQueuePhase();
 
             const frameDrawList = queuePhase.execute(createFramePacket([]), createFrameResources([]));
@@ -75,7 +87,7 @@ describe('RendererQueuePhase', () => {
             assert.equal(frameDrawList.drawCount, 0);
         });
 
-        it('lists one draw for each mesh', () => {
+        it('lists one draw for each instance', () => {
             const queuePhase = new RendererQueuePhase();
             const renderPipelineA = createRenderPipeline();
             const renderPipelineB = createRenderPipeline();
@@ -88,7 +100,7 @@ describe('RendererQueuePhase', () => {
             assert.equal(frameDrawList.drawCount, 5);
         });
 
-        it('keeps the meshes of one batch in the order of their indices', () => {
+        it('keeps the instances of one batch in the order of their indices', () => {
             const queuePhase = new RendererQueuePhase();
             const renderPipeline = createRenderPipeline();
 
@@ -98,7 +110,7 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [0, 1, 2],
+                instanceIndices: [0, 1, 2],
                 batchIndices: [0, 0, 0],
             });
         });
@@ -114,12 +126,12 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [0, 2, 1],
+                instanceIndices: [0, 2, 1],
                 batchIndices: [0, 2, 1],
             });
         });
 
-        it('places the meshes of one batch next to each other within their render pipeline', () => {
+        it('places the instances of one batch next to each other within their render pipeline', () => {
             const queuePhase = new RendererQueuePhase();
             const renderPipelineA = createRenderPipeline();
             const renderPipelineB = createRenderPipeline();
@@ -130,7 +142,7 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [0, 3, 2, 1],
+                instanceIndices: [0, 3, 2, 1],
                 batchIndices: [0, 0, 2, 1],
             });
         });
@@ -146,7 +158,7 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [1, 0, 2],
+                instanceIndices: [1, 0, 2],
                 batchIndices: [0, 1, 1],
             });
         });
@@ -161,12 +173,12 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [1, 3, 0, 2],
+                instanceIndices: [1, 3, 0, 2],
                 batchIndices: [0, 0, 1, 1],
             });
         });
 
-        it('lists only the draws of the current frame after a frame with more meshes', () => {
+        it('lists only the draws of the current frame after a frame with more instances', () => {
             const queuePhase = new RendererQueuePhase();
             const renderPipelineA = createRenderPipeline();
             const renderPipelineB = createRenderPipeline();
@@ -182,7 +194,7 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [1, 0],
+                instanceIndices: [1, 0],
                 batchIndices: [0, 1],
             });
         });
@@ -204,7 +216,7 @@ describe('RendererQueuePhase', () => {
             );
 
             assert.deepEqual(readDraws(frameDrawList), {
-                meshIndices: [0, 1],
+                instanceIndices: [0, 1],
                 batchIndices: [0, 0],
             });
         });

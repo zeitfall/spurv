@@ -1,3 +1,5 @@
+import { Color } from '../math/index.ts';
+
 import { Scene } from '../scene/index.ts';
 
 import { Camera } from '../cameras/index.ts';
@@ -13,6 +15,7 @@ class RenderView {
     #scene: Scene;
     #camera: Camera;
 
+    #clearColor: Color;
     #toneMapper: ToneMapper;
 
     /**
@@ -24,6 +27,7 @@ class RenderView {
      * @throws TypeError if the given scene is not an instance of Scene, or if the given camera is not an instance
      * of Camera.
      *
+     * @remarks The clear color of a new render view is a dark gray.
      * @remarks The tone mapper of a new render view is `PBR_NEUTRAL`.
      */
     constructor(scene: Scene, camera: Camera) {
@@ -33,6 +37,7 @@ class RenderView {
         this.#scene = scene;
         this.#camera = camera;
 
+        this.#clearColor = new Color(0.03125, 0.03125, 0.03125);
         this.#toneMapper = ToneMapper.PBR_NEUTRAL;
     }
 
@@ -48,6 +53,17 @@ class RenderView {
      */
     get camera() {
         return this.#camera;
+    }
+
+    /**
+     * The color that fills the image of this render view before its scene is drawn.
+     *
+     * @remarks The components are linear and are expected to be non-negative.
+     * @remarks The tone mapper also maps the clear color, so a display shows a different color.
+     * @remarks The exposure of the camera does not affect the clear color.
+     */
+    get clearColor() {
+        return this.#clearColor;
     }
 
     /**
