@@ -16,30 +16,11 @@ import {
     Renderer,
 } from 'spurv';
 
-const CAMERA_PITCH_AXIS = Object.freeze(new Vector3(1, 0, 0));
-const CAMERA_PITCH_ANGLE = degreesToRadians(-40);
-const CAMERA_FIELD_OF_VIEW = degreesToRadians(60);
-const CAMERA_NEAR_DISTANCE = 0.1;
-const CAMERA_FAR_DISTANCE = 128;
-
-const CUBE_A_SPIN_AXIS = Object.freeze(new Vector3(0, 1, 0));
-const CUBE_A_SPIN_SPEED = 0.5;
-
-const CUBE_B_SPIN_AXIS = Object.freeze(new Vector3(0.4, 1, 0).normalize());
-const CUBE_B_SPIN_SPEED = 2;
-const CUBE_B_ORBIT_AXIS = Object.freeze(new Vector3(0, 1, 0.15).normalize());
-const CUBE_B_ORBIT_SPEED = 0.6;
-
-const CUBE_C_SPIN_AXIS = Object.freeze(new Vector3(1, 1, 1).normalize());
-const CUBE_C_SPIN_SPEED = 4;
-const CUBE_C_ORBIT_AXIS = Object.freeze(new Vector3(0.5, 1, 0).normalize());
-const CUBE_C_ORBIT_SPEED = -2.5;
-
 // Canvas ---------------------------------------------------------------------
 
 const canvasElement = document.querySelector('canvas') as HTMLCanvasElement;
 
-// Cube -----------------------------------------------------------------------
+// Scene ----------------------------------------------------------------------
 
 const cubePositionAttribute = new VertexAttribute([
     0.5, 0.5, 0.5,
@@ -121,8 +102,6 @@ const cubeGeometry = new Geometry()
 
 const cubeMaterial = new NormalMaterial();
 
-// Cube hierarchy -------------------------------------------------------------
-
 const cubeA = new SceneNode();
 
 cubeA.transform.scale.set(2, 2, 2);
@@ -147,7 +126,10 @@ cubeCOrbit.addChild(cubeC);
 
 cubeBAxis.addChild(cubeCOrbit);
 
-// Camera ---------------------------------------------------------------------
+const CAMERA_PITCH_AXIS = Object.freeze(new Vector3(1, 0, 0));
+const CAMERA_FIELD_OF_VIEW = degreesToRadians(60);
+const CAMERA_NEAR_DISTANCE = 0.1;
+const CAMERA_FAR_DISTANCE = 128;
 
 const camera = new Camera(new PerspectiveProjection(
     CAMERA_FIELD_OF_VIEW,
@@ -159,9 +141,7 @@ const cameraNode = new SceneNode();
 
 cameraNode.addComponent(camera);
 cameraNode.transform.position.set(0, 8, 8);
-cameraNode.transform.rotation.setFromAxisAngle(CAMERA_PITCH_AXIS, CAMERA_PITCH_ANGLE);
-
-// Scene ----------------------------------------------------------------------
+cameraNode.transform.rotation.setFromAxisAngle(CAMERA_PITCH_AXIS, degreesToRadians(-40));
 
 const scene = new Scene();
 
@@ -173,6 +153,8 @@ scene.root
 // Renderer -------------------------------------------------------------------
 
 const renderView = new RenderView(scene, camera);
+
+renderView.clearColor.set(1, 1, 1);
 
 const renderer = await Renderer.create(canvasElement);
 
@@ -200,6 +182,19 @@ const canvasResizeObserver = new ResizeObserver((entries) => {
 canvasResizeObserver.observe(canvasElement);
 
 // Frame ----------------------------------------------------------------------
+
+const CUBE_A_SPIN_AXIS = Object.freeze(new Vector3(0, 1, 0));
+const CUBE_A_SPIN_SPEED = 0.5;
+
+const CUBE_B_SPIN_AXIS = Object.freeze(new Vector3(0.4, 1, 0).normalize());
+const CUBE_B_SPIN_SPEED = 2;
+const CUBE_B_ORBIT_AXIS = Object.freeze(new Vector3(0, 1, 0.15).normalize());
+const CUBE_B_ORBIT_SPEED = 0.6;
+
+const CUBE_C_SPIN_AXIS = Object.freeze(new Vector3(1, 1, 1).normalize());
+const CUBE_C_SPIN_SPEED = 4;
+const CUBE_C_ORBIT_AXIS = Object.freeze(new Vector3(0.5, 1, 0).normalize());
+const CUBE_C_ORBIT_SPEED = -2.5;
 
 requestAnimationFrame(renderFrame);
 
