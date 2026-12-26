@@ -7,7 +7,7 @@
 
 The module `gpu` provides the renderer with its access to WebGPU, and its plan leaves open which WebGPU objects the module wraps. WebGPU is already an explicit and usable API, and [0002](0002-webgpu-only.md) excludes a backend abstraction, so a wrapper has no second backend to conceal. [0010](0010-module-boundaries-and-layers.md) allows both `gpu` and `renderer` to use WebGPU directly and allows only `renderer` to import `gpu`, so the module serves internal code rather than the consumers of the library.
 
-Certain work nevertheless recurs around WebGPU objects. Acquiring a device and surfacing its errors requires the same steps in every program, as [api-conventions.md](../api-conventions.md#gpu-errors) demands. The size of a `GPUTexture` or a `GPUBuffer` is immutable, so a resize destroys one object and creates another, and the depth texture of `02-hierarchy` already follows this sequence. The buffers of that example differ only in size and usage, so their creation repeats the same descriptor.
+Certain work nevertheless recurs around WebGPU objects. Acquiring a device and surfacing its errors requires the same steps in every program, as [api-conventions.md](../api-conventions.md#webgpu) demands. The size of a `GPUTexture` or a `GPUBuffer` is immutable, so a resize destroys one object and creates another, and the depth texture of `02-hierarchy` already follows this sequence. The buffers of that example differ only in size and usage, so their creation repeats the same descriptor.
 
 Three scopes were considered. A thin layer that wraps only the device leaves the recurring work scattered through the renderer. A thick layer with a class for every WebGPU object produces many classes that only forward calls. Bevy, the architectural reference of the project, keeps its `RenderDevice` and `Buffer` as light wrappers over wgpu objects and places the main logic above them.
 
@@ -17,7 +17,7 @@ The module `gpu` wraps a WebGPU object only when the wrapper carries logic of it
 
 Shader modules, render pipelines, bind group layouts, and bind groups remain plain WebGPU objects, which the renderer creates through the device. A class for one of them is introduced only when logic of its own appears.
 
-The creation of buffers for a specific purpose, such as `createUniformBuffer(size)`, consists of methods of the device class, because a resource belongs to one `GPUDevice` and module-level GPU resources are forbidden ([api-conventions.md](../api-conventions.md#module-level-state)). Such a method exists only for a kind of buffer that the library uses, which for milestone 3 ([architecture.md](../architecture.md#milestones)) means vertex, index, and uniform buffers.
+The creation of buffers for a specific purpose, such as `createUniformBuffer(size)`, consists of methods of the device class, because a resource belongs to one `GPUDevice` and module-level GPU resources are forbidden ([api-conventions.md](../api-conventions.md#webgpu)). Such a method exists only for a kind of buffer that the library uses, which for milestone 3 ([architecture.md](../architecture.md#milestones)) means vertex, index, and uniform buffers.
 
 No class of the module begins with the `GPU` prefix, as the API conventions require.
 

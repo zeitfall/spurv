@@ -11,7 +11,7 @@ This ADR supersedes [0006](0006-transform-change-tracking.md). It keeps its snap
   - A node moved under a parent that did not change in that frame keeps the world matrix computed from its previous parent.
   - After a mid-frame update of one node's chain of ancestors, the next full pass finds those ancestors unchanged and skips their other descendants, which stay stale.
 - A boolean "changed" result is consumed by its first reader. With several readers (the scene pass, the renderer, user code), the others miss the change.
-- A getter must be O(1) and free of side effects ([code-style.md](../code-style.md#accessors-and-methods)), so a world matrix cannot be updated lazily on read.
+- A getter must be O(1) and free of side effects ([code-style.md](../code-style.md#classes-and-functions)), so a world matrix cannot be updated lazily on read.
 
 ## Decision
 

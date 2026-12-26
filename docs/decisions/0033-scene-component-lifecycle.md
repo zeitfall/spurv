@@ -17,7 +17,7 @@ The answers build on these decisions:
 - [0035](0035-scene-update-pass.md), transforms: the pass updates the world matrices from the root down, and `node.updateWorldMatrix()` updates the chain of one node with the same result as the full pass.
 - [0027](0027-renderer.md), renderer: the library owns no frame loop, and the consumer calls `scene.update()` and `render` on every frame.
 - [0031](0031-input-system.md), input: the library holds no clock, the consumer passes the current time in seconds to `update`, and the system derives the duration of a frame from the times of two consecutive updates.
-- [code-style.md](../code-style.md#absence-of-a-value), code style: a non-null assertion is forbidden.
+- [code-style.md](../code-style.md#types), code style: a non-null assertion is forbidden.
 
 Bevy, the architectural reference of the project, notifies a component of its addition and removal through the component hooks `on_add` and `on_remove`. It runs the systems of a frame in the schedule `Update` and propagates the transforms afterwards, in the schedule `PostUpdate`.
 
