@@ -6,14 +6,6 @@ import {
     clamp,
 } from 'spurv';
 
-const CAMERA_FIELD_OF_VIEW = degreesToRadians(60);
-const CAMERA_NEAR_DISTANCE = 0.1;
-const CAMERA_FAR_DISTANCE = 128;
-
-const CUBE_ROTATION_SPEED = 0.5;
-
-const DEPTH_TEXTURE_FORMAT = 'depth32float';
-
 // Device ---------------------------------------------------------------------
 
 const gpu = navigator.gpu;
@@ -52,43 +44,7 @@ canvasContext.configure({
     format: gpuPreferredCanvasFormat,
 });
 
-let depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
-
-const canvasResizeObserver = new ResizeObserver((entries) => {
-    const maxTextureSize = gpuDevice.limits.maxTextureDimension2D;
-
-    const { contentBoxSize, devicePixelContentBoxSize } = entries[0];
-
-    let canvasWidth;
-    let canvasHeight;
-
-    if (devicePixelContentBoxSize) {
-        canvasWidth = devicePixelContentBoxSize[0].inlineSize;
-        canvasHeight = devicePixelContentBoxSize[0].blockSize;
-    }
-    else {
-        canvasWidth = devicePixelRatio * contentBoxSize[0].inlineSize;
-        canvasHeight = devicePixelRatio * contentBoxSize[0].blockSize;
-    }
-
-    canvasElement.width = clamp(canvasWidth, 1, maxTextureSize);
-    canvasElement.height = clamp(canvasHeight, 1, maxTextureSize);
-
-    depthStencilTexture.destroy();
-    depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
-});
-
-canvasResizeObserver.observe(canvasElement);
-
-function createDepthStencilTexture(width: number, height: number) {
-    return gpuDevice.createTexture({
-        size: [width, height],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT,
-        format: DEPTH_TEXTURE_FORMAT,
-    });
-}
-
-// Cube -----------------------------------------------------------------------
+// Scene ----------------------------------------------------------------------
 
 const cubeVertices = new Float32Array([
     0.5, 0.5, 0.5, 1, 0, 0, 0, 0,
@@ -160,15 +116,15 @@ const cubeRotation = new Quaternion();
 const cubeScale = new Vector3(1, 1, 1);
 const cubeModelMatrix = new Matrix4();
 
-// Camera ---------------------------------------------------------------------
-
 const cameraPosition = new Vector3(0, 0, 3);
 const cameraRotation = new Quaternion();
 const cameraScale = new Vector3(1, 1, 1);
 const cameraViewMatrix = new Matrix4().compose(cameraPosition, cameraRotation, cameraScale).invert();
 const cameraViewProjectionMatrix = new Matrix4();
 
-// Uniforms -------------------------------------------------------------------
+// Render pipeline ------------------------------------------------------------
+
+const DEPTH_TEXTURE_FORMAT = 'depth32float';
 
 const renderUniformArray = new Float32Array(32);
 
@@ -177,39 +133,37 @@ const renderUniformBuffer = gpuDevice.createBuffer({
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 });
 
-// Render pipeline ------------------------------------------------------------
-
 const renderShaderModule = gpuDevice.createShaderModule({
     code: `
         struct Uniforms {
-            model: mat4x4f,
-            viewProjection: mat4x4f,
+            model          : mat4x4f,
+            viewProjection : mat4x4f,
         }
 
+        @group(0) @binding(0) var<uniform> uniforms : Uniforms;
+
         struct VertexStageInput {
-            @location(0) position: vec3f,
-            @location(1) normal: vec3f,
+            @location(0) position : vec3f,
+            @location(1) normal   : vec3f,
         }
 
         struct VertexStageOutput {
-            @builtin(position) position: vec4f,
-            @location(0) normal: vec3f,
+            @builtin(position) position : vec4f,
+            @location(0)       normal   : vec3f,
         }
 
-        @group(0) @binding(0) var<uniform> uniforms: Uniforms;
-
         @vertex
-        fn vertexStage(input: VertexStageInput) -> VertexStageOutput {
-            var output: VertexStageOutput;
+        fn vertexStage(input : VertexStageInput) -> VertexStageOutput {
+            var output : VertexStageOutput;
 
             output.position = uniforms.viewProjection * uniforms.model * vec4f(input.position, 1.0);
-            output.normal = (uniforms.model * vec4f(input.normal, 0.0)).xyz;
+            output.normal   = (uniforms.model * vec4f(input.normal, 0.0)).xyz;
 
             return output;
         }
 
         @fragment
-        fn fragmentStage(@location(0) normal: vec3f) -> @location(0) vec4f {
+        fn fragmentStage(@location(0) normal : vec3f) -> @location(0) vec4f {
             return vec4f(0.5 * normal + 0.5, 1.0);
         }
     `,
@@ -261,7 +215,43 @@ const renderBindGroup = gpuDevice.createBindGroup({
     ],
 });
 
-// Render bundle --------------------------------------------------------------
+// Renderer -------------------------------------------------------------------
+
+let depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
+
+const canvasResizeObserver = new ResizeObserver((entries) => {
+    const maxTextureSize = gpuDevice.limits.maxTextureDimension2D;
+
+    const { contentBoxSize, devicePixelContentBoxSize } = entries[0];
+
+    let canvasWidth;
+    let canvasHeight;
+
+    if (devicePixelContentBoxSize) {
+        canvasWidth = devicePixelContentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelContentBoxSize[0].blockSize;
+    }
+    else {
+        canvasWidth = devicePixelRatio * contentBoxSize[0].inlineSize;
+        canvasHeight = devicePixelRatio * contentBoxSize[0].blockSize;
+    }
+
+    canvasElement.width = clamp(canvasWidth, 1, maxTextureSize);
+    canvasElement.height = clamp(canvasHeight, 1, maxTextureSize);
+
+    depthStencilTexture.destroy();
+    depthStencilTexture = createDepthStencilTexture(canvasElement.width, canvasElement.height);
+});
+
+canvasResizeObserver.observe(canvasElement);
+
+function createDepthStencilTexture(width: number, height: number) {
+    return gpuDevice.createTexture({
+        size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        format: DEPTH_TEXTURE_FORMAT,
+    });
+}
 
 const renderBundleEncoder = gpuDevice.createRenderBundleEncoder({
     colorFormats: [gpuPreferredCanvasFormat],
@@ -275,8 +265,6 @@ renderBundleEncoder.setIndexBuffer(cubeIndexBuffer, 'uint16');
 renderBundleEncoder.drawIndexed(cubeIndices.length);
 
 const renderBundle = renderBundleEncoder.finish();
-
-// Render pass ----------------------------------------------------------------
 
 const renderColorAttachment: GPURenderPassColorAttachment = {
     // @ts-expect-error TS2322: Type 'undefined' is not assignable to type 'GPUTexture | GPUTextureView'.
@@ -300,6 +288,12 @@ const renderPassDescriptor: GPURenderPassDescriptor = {
 };
 
 // Frame ----------------------------------------------------------------------
+
+const CAMERA_FIELD_OF_VIEW = degreesToRadians(60);
+const CAMERA_NEAR_DISTANCE = 0.1;
+const CAMERA_FAR_DISTANCE = 128;
+
+const CUBE_ROTATION_SPEED = 0.5;
 
 requestAnimationFrame(renderFrame);
 
