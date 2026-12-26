@@ -16,7 +16,7 @@ abstract class LightSource {
     }
 
     /**
-     * The color that filters the light of this light source in each channel.
+     * The color whose components filter the light of this light source.
      *
      * @remarks The amount of light is that of a white light source, so a darker color emits less light and black
      * emits none.

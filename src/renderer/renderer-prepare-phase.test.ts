@@ -7,6 +7,8 @@ import {
     it,
 } from 'node:test';
 
+import { Color } from '../math/index.ts';
+
 import { RenderDevice } from '../gpu/index.ts';
 
 import {
@@ -16,9 +18,12 @@ import {
     VertexFormat,
 } from '../geometry/index.ts';
 
-import type { ShaderDescriptor } from '../shaders/index.ts';
-
-import { Material, NormalMaterial } from '../materials/index.ts';
+import {
+    Material,
+    NormalMaterial,
+    StandardMaterial,
+    type MaterialShaderDescriptor,
+} from '../materials/index.ts';
 
 import { RendererPreparePhase } from './renderer-prepare-phase.ts';
 import { getToneMapperShader } from './tone-mapper-shaders.ts';
@@ -26,7 +31,7 @@ import { ToneMapper } from './tone-mapper.ts';
 
 import type { RenderBatch, RenderFramePacket } from './types.ts';
 
-import { assertArrayIdentical } from '../testing/index.ts';
+import { assertArrayClose, assertArrayIdentical } from '../testing/index.ts';
 
 const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
 const PREFERRED_CANVAS_VIEW_FORMAT = 'rgba8unorm-srgb';
@@ -41,13 +46,27 @@ const BUFFER_USAGE = Object.freeze({ COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM
 const TEXTURE_USAGE = Object.freeze({ TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 });
 const SHADER_STAGE = Object.freeze({ VERTEX: 1, FRAGMENT: 2 });
 
-const MESH_COUNT = 64;
+const INSTANCE_COUNT = 64;
+const DIRECTIONAL_LIGHT_COUNT = 8;
+const POINT_LIGHT_COUNT = 8;
+const SPOT_LIGHT_COUNT = 8;
 
-const OTHER_SHADER: Readonly<ShaderDescriptor> = Object.freeze({
+const OTHER_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
     code: 'other',
     vertexStageEntryPoint: 'otherVertexStage',
     fragmentStageEntryPoint: 'otherFragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION]),
+    parametersByteSize: 0,
+    requiresLights: false,
+});
+
+const LIGHT_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
+    code: 'light',
+    vertexStageEntryPoint: 'lightVertexStage',
+    fragmentStageEntryPoint: 'lightFragmentStage',
+    requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION]),
+    parametersByteSize: 0,
+    requiresLights: true,
 });
 
 interface FakeBuffer {
@@ -98,6 +117,12 @@ interface FakeRenderPipelineRecord {
 class OtherMaterial extends Material {
     override get shader() {
         return OTHER_SHADER;
+    }
+}
+
+class LightMaterial extends Material {
+    override get shader() {
+        return LIGHT_SHADER;
     }
 }
 
@@ -255,14 +280,22 @@ function createBatch(index: number, geometry: Geometry, material: Material) {
     return batch;
 }
 
-function createFramePacket(batches: RenderBatch[], meshCount = MESH_COUNT) {
+function createFramePacket(batches: RenderBatch[], instanceCount = INSTANCE_COUNT) {
     const framePacket: RenderFramePacket = {
+        clearColor: new Color(),
         toneMapper: ToneMapper.PBR_NEUTRAL,
-        cameraViewProjectionArray: new Float32Array(16),
-        meshCount: batches.length,
-        meshWorldMatrixArray: new Float32Array(16 * meshCount),
-        meshIndexToBatchIndex: batches.map((batch) => batch.index),
+        cameraUniformArray: new Float32Array(20),
+        instanceCount: batches.length,
+        instanceWorldMatrixArray: new Float32Array(16 * instanceCount),
+        instanceIndexToBatchIndex: batches.map((batch) => batch.index),
         batches,
+        ambientLuminance: new Color(),
+        directionalLightCount: 0,
+        directionalLightArray: new Float32Array(8 * DIRECTIONAL_LIGHT_COUNT),
+        pointLightCount: 0,
+        pointLightArray: new Float32Array(8 * POINT_LIGHT_COUNT),
+        spotLightCount: 0,
+        spotLightArray: new Float32Array(16 * SPOT_LIGHT_COUNT),
     };
 
     return framePacket;
@@ -278,6 +311,10 @@ function findLiveBuffersWithUsage(buffers: FakeBuffer[], usage: number) {
 
 function findWritesWithUsage(writes: FakeWrite[], usage: number) {
     return writes.filter((write) => (write.buffer.usage & usage) !== 0);
+}
+
+function findWritesToBuffer(writes: FakeWrite[], buffer: FakeBuffer) {
+    return writes.filter((write) => write.buffer === buffer);
 }
 
 function findLiveTexturesWithFormat(textures: FakeTexture[], format: GPUTextureFormat) {
@@ -313,6 +350,21 @@ function readBindGroupDescriptor(bindGroup: GPUBindGroup) {
     return (bindGroup as unknown as FakeBindGroup).descriptor;
 }
 
+function readBindGroupBuffers(bindGroup: GPUBindGroup) {
+    const { entries } = readBindGroupDescriptor(bindGroup);
+
+    return [...entries].map((entry) => entry.resource as unknown as FakeBuffer);
+}
+
+function readMaterialBindGroup(materialBindGroup: GPUBindGroup | null) {
+    assert.ok(materialBindGroup);
+
+    const { layout, entries } = readBindGroupDescriptor(materialBindGroup);
+    const [entry] = [...entries];
+
+    return { layout, buffer: entry.resource as unknown as FakeBuffer };
+}
+
 describe('RendererPreparePhase', () => {
     before(() => {
         Object.assign(globalThis, {
@@ -339,72 +391,296 @@ describe('RendererPreparePhase', () => {
             assert.equal(frameResourcesA, frameResourcesB);
         });
 
-        it('writes the view-projection matrix of the camera into a uniform buffer of 64 bytes', () => {
-            const { preparePhase, buffers, writes } = createSubject();
+        it('writes the uniform array of the camera into a uniform buffer of 80 bytes', () => {
+            const { preparePhase, writes } = createSubject();
             const framePacket = createFramePacket([]);
 
-            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+            const { cameraBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-            const uniformBuffers = findBuffersWithUsage(buffers, BUFFER_USAGE.UNIFORM);
-            const uniformWrites = findWritesWithUsage(writes, BUFFER_USAGE.UNIFORM);
+            const [cameraBuffer] = readBindGroupBuffers(cameraBindGroup);
+            const cameraWrites = findWritesToBuffer(writes, cameraBuffer);
 
-            assert.equal(uniformBuffers.length, 1);
-            assert.equal(uniformBuffers[0].size, 64);
-            assert.equal(uniformWrites.length, 1);
-            assert.equal(uniformWrites[0].data, framePacket.cameraViewProjectionArray);
-            assert.equal(uniformWrites[0].bufferOffset, 0);
+            assert.equal(cameraBuffer.usage & BUFFER_USAGE.UNIFORM, BUFFER_USAGE.UNIFORM);
+            assert.equal(cameraBuffer.size, 80);
+            assert.equal(cameraWrites.length, 1);
+            assert.equal(cameraWrites[0].data, framePacket.cameraUniformArray);
+            assert.equal(cameraWrites[0].bufferOffset, 0);
         });
 
-        it('writes the world matrices of the meshes into a storage buffer of the size of their array', () => {
-            const { preparePhase, buffers, writes } = createSubject();
+        it('makes the bind group of the camera visible to the vertex stage and to the fragment stage', () => {
+            const { preparePhase, renderPipelineRecords } = createSubject();
+            const batch = createBatch(0, createTriangleGeometry().geometry, new NormalMaterial());
+
+            const frameResources = preparePhase.execute(createFramePacket([batch]), CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [hdrRecord] = findRenderPipelineRecordsWithTargetFormat(renderPipelineRecords, HDR_TEXTURE_FORMAT);
+            const { bindGroupLayouts } = readPipelineLayout(hdrRecord.descriptor.layout);
+            const cameraBindGroupDescriptor = readBindGroupDescriptor(frameResources.cameraBindGroup);
+
+            assert.deepEqual(bindGroupLayouts[0].entries, [
+                {
+                    binding: 0,
+                    visibility: SHADER_STAGE.VERTEX | SHADER_STAGE.FRAGMENT,
+                    buffer: { type: 'uniform' },
+                },
+            ]);
+            assert.equal(cameraBindGroupDescriptor.layout, bindGroupLayouts[0]);
+        });
+
+        it('writes the world matrices of the instances into a storage buffer of the size of their array', () => {
+            const { preparePhase, writes } = createSubject();
             const framePacket = createFramePacket([]);
 
-            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+            const { instanceBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-            const storageBuffers = findLiveBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE);
-            const storageWrites = findWritesWithUsage(writes, BUFFER_USAGE.STORAGE);
+            const [instanceBuffer] = readBindGroupBuffers(instanceBindGroup);
+            const instanceWrites = findWritesToBuffer(writes, instanceBuffer);
 
-            assert.equal(storageBuffers.length, 1);
-            assert.equal(storageBuffers[0].size, 4096);
-            assert.equal(storageWrites.length, 1);
-            assert.equal(storageWrites[0].buffer, storageBuffers[0]);
-            assert.equal(storageWrites[0].data, framePacket.meshWorldMatrixArray);
-            assert.equal(storageWrites[0].bufferOffset, 0);
+            assert.equal(instanceBuffer.usage & BUFFER_USAGE.STORAGE, BUFFER_USAGE.STORAGE);
+            assert.equal(instanceBuffer.size, 4096);
+            assert.equal(instanceBuffer.destroyCount, 0);
+            assert.equal(instanceWrites.length, 1);
+            assert.equal(instanceWrites[0].data, framePacket.instanceWorldMatrixArray);
+            assert.equal(instanceWrites[0].bufferOffset, 0);
         });
 
-        it('keeps the bind groups while the array of the world matrices keeps its size', () => {
+        it('keeps the initial storage buffers for arrays of the default sizes', () => {
+            const { preparePhase, buffers } = createSubject();
+            const initialStorageBuffers = findBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE);
+
+            preparePhase.execute(createFramePacket([]), CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const storageBuffers = findBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE);
+
+            assertArrayIdentical(storageBuffers, initialStorageBuffers);
+            assertArrayIdentical(findLiveBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE), initialStorageBuffers);
+        });
+
+        it('keeps the bind groups while the arrays of the frame packet keep their sizes', () => {
             const { preparePhase, bindGroupDescriptors } = createSubject();
             const framePacket = createFramePacket([]);
 
-            const { cameraBindGroup, meshBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+            const { cameraBindGroup, instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+                framePacket,
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            );
+
             const bindGroupCount = bindGroupDescriptors.length;
             const frameResources = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
 
             assert.equal(frameResources.cameraBindGroup, cameraBindGroup);
-            assert.equal(frameResources.meshBindGroup, meshBindGroup);
+            assert.equal(frameResources.instanceBindGroup, instanceBindGroup);
+            assert.equal(frameResources.lightsBindGroup, lightsBindGroup);
             assert.equal(bindGroupDescriptors.length, bindGroupCount);
         });
 
-        it('replaces the storage buffer and the bind group of the meshes when the array grows', () => {
-            const { preparePhase, buffers, bindGroupDescriptors } = createSubject();
+        it('replaces the storage buffer and the bind group of the instances when the array grows', () => {
+            const { preparePhase } = createSubject();
 
             const framePacketA = createFramePacket([]);
-            const framePacketB = createFramePacket([], 2 * MESH_COUNT);
+            const framePacketB = createFramePacket([], 2 * INSTANCE_COUNT);
 
-            const { cameraBindGroup, meshBindGroup } = preparePhase.execute(framePacketA, CANVAS_WIDTH, CANVAS_HEIGHT);
-            const [storageBufferA] = findLiveBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE);
+            const { cameraBindGroup, instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+                framePacketA,
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            );
+
             const frameResources = preparePhase.execute(framePacketB, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-            const storageBuffers = findLiveBuffersWithUsage(buffers, BUFFER_USAGE.STORAGE);
-            const meshBindGroupDescriptor = bindGroupDescriptors[bindGroupDescriptors.length - 1];
-            const meshBindGroupEntries = [...meshBindGroupDescriptor.entries];
+            const [instanceBufferA] = readBindGroupBuffers(instanceBindGroup);
+            const [instanceBufferB] = readBindGroupBuffers(frameResources.instanceBindGroup);
 
-            assert.equal(storageBufferA.destroyCount, 1);
-            assert.equal(storageBuffers.length, 1);
-            assert.equal(storageBuffers[0].size, 8192);
+            assert.equal(instanceBufferA.destroyCount, 1);
+            assert.equal(instanceBufferB.destroyCount, 0);
+            assert.equal(instanceBufferB.size, 8192);
             assert.equal(frameResources.cameraBindGroup, cameraBindGroup);
-            assert.notEqual(frameResources.meshBindGroup, meshBindGroup);
-            assert.equal(meshBindGroupEntries[0].resource, storageBuffers[0]);
+            assert.equal(frameResources.lightsBindGroup, lightsBindGroup);
+        });
+
+        it('writes the luminance of the ambient lights as floats before the number of the lights', () => {
+            const { preparePhase } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            framePacket.ambientLuminance.set(0.25, 1.5, 2.75);
+            framePacket.directionalLightCount = 3;
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [lightsMetadataBuffer] = readBindGroupBuffers(lightsBindGroup);
+
+            assert.deepEqual([...new Float32Array(lightsMetadataBuffer.contents, 0, 3)], [0.25, 1.5, 2.75]);
+            assert.equal(new Uint32Array(lightsMetadataBuffer.contents)[3], 3);
+        });
+
+        it('writes the number of the directional lights as an integer into a uniform buffer of 32 bytes', () => {
+            const { preparePhase } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            framePacket.directionalLightCount = 3;
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [lightsMetadataBuffer] = readBindGroupBuffers(lightsBindGroup);
+
+            assert.equal(lightsMetadataBuffer.usage & BUFFER_USAGE.UNIFORM, BUFFER_USAGE.UNIFORM);
+            assert.equal(lightsMetadataBuffer.size, 32);
+            assert.deepEqual([...new Uint32Array(lightsMetadataBuffer.contents)], [0, 0, 0, 3, 0, 0, 0, 0]);
+        });
+
+        it('writes the directional lights into a storage buffer of the size of their array in each frame', () => {
+            const { preparePhase, writes } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [, directionalLightBuffer] = readBindGroupBuffers(lightsBindGroup);
+            const directionalLightWrites = findWritesToBuffer(writes, directionalLightBuffer);
+
+            assert.equal(directionalLightBuffer.usage & BUFFER_USAGE.STORAGE, BUFFER_USAGE.STORAGE);
+            assert.equal(directionalLightBuffer.size, 256);
+            assert.equal(directionalLightWrites.length, 2);
+            assert.equal(directionalLightWrites[1].data, framePacket.directionalLightArray);
+            assert.equal(directionalLightWrites[1].bufferOffset, 0);
+        });
+
+        it('replaces the storage buffer of the directional lights and their bind group when the array grows', () => {
+            const { preparePhase } = createSubject();
+
+            const framePacketA = createFramePacket([]);
+            const framePacketB = createFramePacket([]);
+
+            framePacketB.directionalLightArray = new Float32Array(2 * 8 * DIRECTIONAL_LIGHT_COUNT);
+
+            const { instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+                framePacketA,
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            );
+
+            const frameResources = preparePhase.execute(framePacketB, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [lightsMetadataBufferA, directionalLightBufferA] = readBindGroupBuffers(lightsBindGroup);
+            const [lightsMetadataBufferB, directionalLightBufferB] = readBindGroupBuffers(
+                frameResources.lightsBindGroup,
+            );
+
+            assert.equal(lightsMetadataBufferB, lightsMetadataBufferA);
+            assert.equal(directionalLightBufferA.destroyCount, 1);
+            assert.equal(directionalLightBufferB.destroyCount, 0);
+            assert.equal(directionalLightBufferB.size, 512);
+            assert.equal(frameResources.instanceBindGroup, instanceBindGroup);
+        });
+
+        it('writes the number of the point lights as an integer after the number of the directional lights', () => {
+            const { preparePhase } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            framePacket.directionalLightCount = 3;
+            framePacket.pointLightCount = 5;
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [lightsMetadataBuffer] = readBindGroupBuffers(lightsBindGroup);
+
+            assert.deepEqual([...new Uint32Array(lightsMetadataBuffer.contents)], [0, 0, 0, 3, 5, 0, 0, 0]);
+        });
+
+        it('writes the point lights into a storage buffer of the size of their array in each frame', () => {
+            const { preparePhase, writes } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [, , pointLightBuffer] = readBindGroupBuffers(lightsBindGroup);
+            const pointLightWrites = findWritesToBuffer(writes, pointLightBuffer);
+
+            assert.equal(pointLightBuffer.usage & BUFFER_USAGE.STORAGE, BUFFER_USAGE.STORAGE);
+            assert.equal(pointLightBuffer.size, 256);
+            assert.equal(pointLightWrites.length, 2);
+            assert.equal(pointLightWrites[1].data, framePacket.pointLightArray);
+            assert.equal(pointLightWrites[1].bufferOffset, 0);
+        });
+
+        it('replaces only the storage buffer of the point lights when their array grows', () => {
+            const { preparePhase } = createSubject();
+
+            const framePacketA = createFramePacket([]);
+            const framePacketB = createFramePacket([]);
+
+            framePacketB.pointLightArray = new Float32Array(2 * 8 * POINT_LIGHT_COUNT);
+
+            const { lightsBindGroup } = preparePhase.execute(framePacketA, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const frameResources = preparePhase.execute(framePacketB, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [, directionalLightBufferA, pointLightBufferA] = readBindGroupBuffers(lightsBindGroup);
+            const [, directionalLightBufferB, pointLightBufferB] = readBindGroupBuffers(
+                frameResources.lightsBindGroup,
+            );
+
+            assert.equal(directionalLightBufferB, directionalLightBufferA);
+            assert.equal(pointLightBufferA.destroyCount, 1);
+            assert.equal(pointLightBufferB.destroyCount, 0);
+            assert.equal(pointLightBufferB.size, 512);
+        });
+
+        it('writes the number of the spot lights as an integer after the number of the point lights', () => {
+            const { preparePhase } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            framePacket.pointLightCount = 5;
+            framePacket.spotLightCount = 7;
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [lightsMetadataBuffer] = readBindGroupBuffers(lightsBindGroup);
+
+            assert.deepEqual([...new Uint32Array(lightsMetadataBuffer.contents)], [0, 0, 0, 0, 5, 7, 0, 0]);
+        });
+
+        it('writes the spot lights into a storage buffer of the size of their array in each frame', () => {
+            const { preparePhase, writes } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { lightsBindGroup } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [, , , spotLightBuffer] = readBindGroupBuffers(lightsBindGroup);
+            const spotLightWrites = findWritesToBuffer(writes, spotLightBuffer);
+
+            assert.equal(spotLightBuffer.usage & BUFFER_USAGE.STORAGE, BUFFER_USAGE.STORAGE);
+            assert.equal(spotLightBuffer.size, 512);
+            assert.equal(spotLightWrites.length, 2);
+            assert.equal(spotLightWrites[1].data, framePacket.spotLightArray);
+            assert.equal(spotLightWrites[1].bufferOffset, 0);
+        });
+
+        it('replaces only the storage buffer of the spot lights when their array grows', () => {
+            const { preparePhase } = createSubject();
+
+            const framePacketA = createFramePacket([]);
+            const framePacketB = createFramePacket([]);
+
+            framePacketB.spotLightArray = new Float32Array(2 * 16 * SPOT_LIGHT_COUNT);
+
+            const { lightsBindGroup } = preparePhase.execute(framePacketA, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const frameResources = preparePhase.execute(framePacketB, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const [, , pointLightBufferA, spotLightBufferA] = readBindGroupBuffers(lightsBindGroup);
+            const [, , pointLightBufferB, spotLightBufferB] = readBindGroupBuffers(frameResources.lightsBindGroup);
+
+            assert.equal(pointLightBufferB, pointLightBufferA);
+            assert.equal(spotLightBufferA.destroyCount, 1);
+            assert.equal(spotLightBufferB.destroyCount, 0);
+            assert.equal(spotLightBufferB.size, 1024);
         });
 
         it('stores the record of each batch at the index of that batch', () => {
@@ -732,6 +1008,169 @@ describe('RendererPreparePhase', () => {
                 stepMode: 'vertex',
                 attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
             });
+        });
+
+        it('writes the parameters of a material into a uniform buffer of the size that its shader states', () => {
+            const { preparePhase, writes } = createSubject();
+            const material = new StandardMaterial().setMetallic(0.4).setRoughness(0.6).setReflectance(0.8);
+            const batch = createBatch(0, createTriangleGeometry().geometry, material);
+
+            material.baseColor.set(0.1, 0.2, 0.3);
+
+            const { batchRecords } = preparePhase.execute(createFramePacket([batch]), CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { buffer } = readMaterialBindGroup(batchRecords[0].materialBindGroup);
+
+            assert.equal(buffer.usage & BUFFER_USAGE.UNIFORM, BUFFER_USAGE.UNIFORM);
+            assert.equal(buffer.size, 32);
+            assert.equal(findWritesToBuffer(writes, buffer).length, 1);
+            assertArrayClose(new Float32Array(buffer.contents), [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 0, 0], 1e-6);
+        });
+
+        it('creates no bind group for a material without parameters', () => {
+            const { preparePhase } = createSubject();
+            const batch = createBatch(0, createTriangleGeometry().geometry, new NormalMaterial());
+
+            const { batchRecords } = preparePhase.execute(createFramePacket([batch]), CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            assert.equal(batchRecords[0].materialBindGroup, null);
+        });
+
+        it('writes nothing for an unchanged material', () => {
+            const { preparePhase, writes } = createSubject();
+            const batch = createBatch(0, createTriangleGeometry().geometry, new StandardMaterial());
+            const framePacket = createFramePacket([batch]);
+
+            const { materialBindGroup } = preparePhase.execute(
+                framePacket,
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            ).batchRecords[0];
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { buffer } = readMaterialBindGroup(materialBindGroup);
+
+            assert.equal(batchRecords[0].materialBindGroup, materialBindGroup);
+            assert.equal(findWritesToBuffer(writes, buffer).length, 1);
+        });
+
+        it('writes the parameters once for a change in place of the base color and keeps the bind group', () => {
+            const { preparePhase, writes } = createSubject();
+            const material = new StandardMaterial();
+            const framePacket = createFramePacket([createBatch(0, createTriangleGeometry().geometry, material)]);
+
+            const { materialBindGroup } = preparePhase.execute(
+                framePacket,
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            ).batchRecords[0];
+
+            material.baseColor.set(0.5, 0.25, 0);
+            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { buffer } = readMaterialBindGroup(materialBindGroup);
+
+            assert.equal(batchRecords[0].materialBindGroup, materialBindGroup);
+            assert.equal(findWritesToBuffer(writes, buffer).length, 2);
+            assert.deepEqual([...new Float32Array(buffer.contents, 0, 3)], [0.5, 0.25, 0]);
+        });
+
+        it('writes the parameters again when a method assigns a parameter', () => {
+            const { preparePhase, writes } = createSubject();
+            const material = new StandardMaterial();
+            const framePacket = createFramePacket([createBatch(0, createTriangleGeometry().geometry, material)]);
+
+            preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+            material.setRoughness(0.25);
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { buffer } = readMaterialBindGroup(batchRecords[0].materialBindGroup);
+
+            assert.equal(findWritesToBuffer(writes, buffer).length, 2);
+            assert.equal(new Float32Array(buffer.contents)[4], 0.25);
+        });
+
+        it('shares the bind group of a material between its batches and writes its parameters once', () => {
+            const { preparePhase, writes } = createSubject();
+            const material = new StandardMaterial();
+            const batchA = createBatch(0, createTriangleGeometry().geometry, material);
+            const batchB = createBatch(1, createTriangleGeometry().geometry, material);
+            const framePacket = createFramePacket([batchA, batchB]);
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const { buffer } = readMaterialBindGroup(batchRecords[0].materialBindGroup);
+
+            assert.equal(batchRecords[1].materialBindGroup, batchRecords[0].materialBindGroup);
+            assert.equal(findWritesToBuffer(writes, buffer).length, 1);
+        });
+
+        it('gives two materials of one shader separate buffers and one render pipeline', () => {
+            const { preparePhase } = createSubject();
+            const { geometry } = createTriangleGeometry();
+            const batchA = createBatch(0, geometry, new StandardMaterial());
+            const batchB = createBatch(1, geometry, new StandardMaterial());
+            const framePacket = createFramePacket([batchA, batchB]);
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const bindGroupA = readMaterialBindGroup(batchRecords[0].materialBindGroup);
+            const bindGroupB = readMaterialBindGroup(batchRecords[1].materialBindGroup);
+
+            assert.notEqual(bindGroupA.buffer, bindGroupB.buffer);
+            assert.equal(batchRecords[0].renderPipeline, batchRecords[1].renderPipeline);
+        });
+
+        it('lays out a render pipeline with the bind group of the material only for a shader with parameters', () => {
+            const { preparePhase, renderPipelineRecords } = createSubject();
+            const { geometry } = createTriangleGeometry();
+            const batchA = createBatch(0, geometry, new NormalMaterial());
+            const batchB = createBatch(1, geometry, new StandardMaterial());
+            const framePacket = createFramePacket([batchA, batchB]);
+
+            const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            const hdrRecords = findRenderPipelineRecordsWithTargetFormat(renderPipelineRecords, HDR_TEXTURE_FORMAT);
+            const bindGroupLayoutsA = readPipelineLayout(hdrRecords[0].descriptor.layout).bindGroupLayouts;
+            const bindGroupLayoutsB = readPipelineLayout(hdrRecords[1].descriptor.layout).bindGroupLayouts;
+            const { layout } = readMaterialBindGroup(batchRecords[1].materialBindGroup);
+
+            assert.equal(bindGroupLayoutsA.length, 2);
+            assert.equal(bindGroupLayoutsB.length, 4);
+            assert.equal(bindGroupLayoutsB[0], bindGroupLayoutsA[0]);
+            assert.equal(bindGroupLayoutsB[1], bindGroupLayoutsA[1]);
+            assert.equal(bindGroupLayoutsB[2], layout);
+            assert.deepEqual(bindGroupLayoutsB[2].entries, [
+                { binding: 0, visibility: SHADER_STAGE.FRAGMENT, buffer: { type: 'uniform' } },
+            ]);
+        });
+
+        it('lays out a render pipeline with the bind group of the lights at the index 3 without parameters', () => {
+            const { preparePhase, renderPipelineRecords } = createSubject();
+            const batch = createBatch(0, createTriangleGeometry().geometry, new LightMaterial());
+
+            const { lightsBindGroup } = preparePhase.execute(
+                createFramePacket([batch]),
+                CANVAS_WIDTH,
+                CANVAS_HEIGHT,
+            );
+
+            const [hdrRecord] = findRenderPipelineRecordsWithTargetFormat(renderPipelineRecords, HDR_TEXTURE_FORMAT);
+            const { bindGroupLayouts } = readPipelineLayout(hdrRecord.descriptor.layout);
+
+            assert.equal(bindGroupLayouts.length, 4);
+            assert.equal(bindGroupLayouts[2] ?? null, null);
+            assert.equal(bindGroupLayouts[3], readBindGroupDescriptor(lightsBindGroup).layout);
+            assert.deepEqual(bindGroupLayouts[3].entries, [
+                { binding: 0, visibility: SHADER_STAGE.FRAGMENT, buffer: { type: 'uniform' } },
+                { binding: 1, visibility: SHADER_STAGE.FRAGMENT, buffer: { type: 'read-only-storage' } },
+                { binding: 2, visibility: SHADER_STAGE.FRAGMENT, buffer: { type: 'read-only-storage' } },
+                { binding: 3, visibility: SHADER_STAGE.FRAGMENT, buffer: { type: 'read-only-storage' } },
+            ]);
         });
 
         it('creates an HDR texture and a depth texture of the size of the canvas', () => {

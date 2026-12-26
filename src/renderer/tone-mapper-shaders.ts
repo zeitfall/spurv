@@ -11,8 +11,6 @@ const TONE_MAPPING_SHADER_CODE = `
         @builtin(position) position : vec4f,
     }
 
-    @group(0) @binding(0) var hdrTexture : texture_2d<f32>;
-
     @vertex
     fn vertexStage(input : VertexStageInput) -> VertexStageOutput {
         var output : VertexStageOutput;
@@ -24,6 +22,8 @@ const TONE_MAPPING_SHADER_CODE = `
 
         return output;
     }
+
+    @group(0) @binding(0) var hdrTexture : texture_2d<f32>;
 
     @fragment
     fn fragmentStage(input : VertexStageOutput) -> @location(0) vec4f {
@@ -79,7 +79,6 @@ const PBR_NEUTRAL_TONE_MAPPER_SHADER: Readonly<ShaderDescriptor> = Object.freeze
     code: PBR_NEUTRAL_TONE_MAPPER_SHADER_CODE,
     vertexStageEntryPoint: 'vertexStage',
     fragmentStageEntryPoint: 'fragmentStage',
-    requiredAttributeNames: Object.freeze([]),
 });
 
 const ACES_TONE_MAPPER_SHADER_CODE = `
@@ -113,7 +112,6 @@ const ACES_TONE_MAPPER_SHADER: Readonly<ShaderDescriptor> = Object.freeze({
     code: ACES_TONE_MAPPER_SHADER_CODE,
     vertexStageEntryPoint: 'vertexStage',
     fragmentStageEntryPoint: 'fragmentStage',
-    requiredAttributeNames: Object.freeze([]),
 });
 
 const AGX_TONE_MAPPER_SHADER_CODE = `
@@ -169,7 +167,6 @@ const AGX_TONE_MAPPER_SHADER: Readonly<ShaderDescriptor> = Object.freeze({
     code: AGX_TONE_MAPPER_SHADER_CODE,
     vertexStageEntryPoint: 'vertexStage',
     fragmentStageEntryPoint: 'fragmentStage',
-    requiredAttributeNames: Object.freeze([]),
 });
 
 const TONE_MAPPER_SHADERS = Object.freeze({

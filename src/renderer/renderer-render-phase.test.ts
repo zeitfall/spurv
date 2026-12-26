@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Color } from '../math/index.ts';
+
 import { RenderDevice } from '../gpu/index.ts';
 
 import { RendererRenderPhase } from './renderer-render-phase.ts';
+import { ToneMapper } from './tone-mapper.ts';
 
-import type { RenderFrameResources, RenderFrameDrawList } from './types.ts';
+import type {
+    RenderFramePacket,
+    RenderFrameResources,
+    RenderFrameDrawList,
+} from './types.ts';
 
 const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
+
+const SHARED_BIND_GROUP_COUNT = 3;
 
 interface FakeRenderPass {
     colorView: unknown;
@@ -25,6 +34,7 @@ interface FakeLabeled {
 
 interface FakeBatchRecordOptions {
     renderPipeline: string;
+    materialBindGroup?: string;
     vertexBuffers: string[];
     indexBuffer: string | null;
     drawCount: number;
@@ -128,6 +138,27 @@ function createSubject() {
     return { renderPhase, ...fakeDevice, ...fakeCanvasContext };
 }
 
+function createFramePacket() {
+    const framePacket: RenderFramePacket = {
+        clearColor: new Color(),
+        toneMapper: ToneMapper.PBR_NEUTRAL,
+        cameraUniformArray: new Float32Array(20),
+        instanceCount: 0,
+        instanceWorldMatrixArray: new Float32Array(16),
+        instanceIndexToBatchIndex: [],
+        batches: [],
+        ambientLuminance: new Color(),
+        directionalLightCount: 0,
+        directionalLightArray: new Float32Array(8),
+        pointLightCount: 0,
+        pointLightArray: new Float32Array(8),
+        spotLightCount: 0,
+        spotLightArray: new Float32Array(16),
+    };
+
+    return framePacket;
+}
+
 function createFrameResources(batchRecordOptions: FakeBatchRecordOptions[]) {
     const labeledObjects = new Map<string, FakeLabeled>();
 
@@ -146,14 +177,22 @@ function createFrameResources(batchRecordOptions: FakeBatchRecordOptions[]) {
     const batchRecords = batchRecordOptions.map((options) => {
         let indexBuffer: GPUBuffer | null = null;
         let indexFormat: GPUIndexFormat | null = null;
+        let materialBindGroup: GPUBindGroup | null = null;
+
+        const materialBindGroupLabel = options.materialBindGroup ?? null;
 
         if (options.indexBuffer !== null) {
             indexBuffer = findOrCreateLabeled<GPUBuffer>(options.indexBuffer);
             indexFormat = 'uint16';
         }
 
+        if (materialBindGroupLabel !== null) {
+            materialBindGroup = findOrCreateLabeled<GPUBindGroup>(materialBindGroupLabel);
+        }
+
         return {
             renderPipeline: findOrCreateLabeled<GPURenderPipeline>(options.renderPipeline),
+            materialBindGroup,
             vertexBuffers: options.vertexBuffers.map((label) => findOrCreateLabeled<GPUBuffer>(label)),
             indexBuffer,
             indexFormat,
@@ -166,18 +205,19 @@ function createFrameResources(batchRecordOptions: FakeBatchRecordOptions[]) {
         hdrTextureBindGroup: findOrCreateLabeled<GPUBindGroup>('hdrTextureBindGroup'),
         depthTextureView: findOrCreateLabeled<GPUTextureView>('depthTextureView'),
         cameraBindGroup: findOrCreateLabeled<GPUBindGroup>('cameraBindGroup'),
-        meshBindGroup: findOrCreateLabeled<GPUBindGroup>('meshBindGroup'),
+        instanceBindGroup: findOrCreateLabeled<GPUBindGroup>('instanceBindGroup'),
         batchRecords,
+        lightsBindGroup: findOrCreateLabeled<GPUBindGroup>('lightsBindGroup'),
         toneMappingRenderPipeline: findOrCreateLabeled<GPURenderPipeline>('toneMappingRenderPipeline'),
     };
 
     return frameResources;
 }
 
-function createFrameDrawList(drawIndexToMeshIndex: number[], drawIndexToBatchIndex: number[]) {
+function createFrameDrawList(drawIndexToInstanceIndex: number[], drawIndexToBatchIndex: number[]) {
     const frameDrawList: RenderFrameDrawList = {
-        drawCount: drawIndexToMeshIndex.length,
-        drawIndexToMeshIndex,
+        drawCount: drawIndexToInstanceIndex.length,
+        drawIndexToInstanceIndex,
         drawIndexToBatchIndex,
     };
 
@@ -189,8 +229,8 @@ describe('RendererRenderPhase', () => {
         it('submits one command buffer with the main pass and the tone mapping pass for each call', () => {
             const { renderPhase, renderPasses, submissions } = createSubject();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.equal(renderPasses.length, 4);
             assert.equal(submissions.length, 2);
@@ -201,19 +241,22 @@ describe('RendererRenderPhase', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([], []));
 
             assert.equal(renderPasses[0].colorView, frameResources.hdrTextureView);
             assert.equal(renderPasses[0].depthView, frameResources.depthTextureView);
         });
 
-        it('clears the HDR texture to white and the depth to 0 in the main pass', () => {
+        it('clears the HDR texture to the opaque clear color and the depth to 0 in the main pass', () => {
             const { renderPhase, renderPasses } = createSubject();
+            const framePacket = createFramePacket();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            framePacket.clearColor.set(0.25, 0.5, 0.75);
+
+            renderPhase.execute(framePacket, createFrameResources([]), createFrameDrawList([], []));
 
             assert.equal(renderPasses[0].colorLoadOp, 'clear');
-            assert.deepEqual(renderPasses[0].colorClearValue, [1, 1, 1, 1]);
+            assert.deepEqual(renderPasses[0].colorClearValue, [0.25, 0.5, 0.75, 1]);
             assert.equal(renderPasses[0].depthLoadOp, 'clear');
             assert.equal(renderPasses[0].depthClearValue, 0);
         });
@@ -223,8 +266,8 @@ describe('RendererRenderPhase', () => {
             const frameResourcesA = createFrameResources([]);
             const frameResourcesB = createFrameResources([]);
 
-            renderPhase.execute(frameResourcesA, createFrameDrawList([], []));
-            renderPhase.execute(frameResourcesB, createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), frameResourcesA, createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), frameResourcesB, createFrameDrawList([], []));
 
             assert.equal(renderPasses[2].colorView, frameResourcesB.hdrTextureView);
             assert.equal(renderPasses[2].depthView, frameResourcesB.depthTextureView);
@@ -233,7 +276,7 @@ describe('RendererRenderPhase', () => {
         it('draws the tone mapping pass into a view of the texture of the canvas in the -srgb format', () => {
             const { renderPhase, renderPasses, canvasTextureViews, canvasTextureViewDescriptors } = createSubject();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.equal(renderPasses[1].colorView, canvasTextureViews[0]);
             assert.equal(renderPasses[1].colorLoadOp, 'clear');
@@ -244,8 +287,8 @@ describe('RendererRenderPhase', () => {
         it('takes a new texture of the canvas in each frame', () => {
             const { renderPhase, renderPasses, canvasTextureViews } = createSubject();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.equal(renderPasses[3].colorView, canvasTextureViews[1]);
             assert.notEqual(renderPasses[3].colorView, renderPasses[1].colorView);
@@ -254,7 +297,7 @@ describe('RendererRenderPhase', () => {
         it('draws one triangle with the tone mapping pipeline and the bind group of the HDR texture', () => {
             const { renderPhase, renderPasses } = createSubject();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.deepEqual(renderPasses[1].commands, [
                 'setBindGroup 0 hdrTextureBindGroup',
@@ -264,19 +307,20 @@ describe('RendererRenderPhase', () => {
             ]);
         });
 
-        it('sets the bind groups of the camera and of the meshes once for an empty frame draw list', () => {
+        it('sets the bind groups of the camera, the instances, and the lights once for an empty draw list', () => {
             const { renderPhase, renderPasses } = createSubject();
 
-            renderPhase.execute(createFrameResources([]), createFrameDrawList([], []));
+            renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.deepEqual(renderPasses[0].commands, [
                 'setBindGroup 0 cameraBindGroup',
-                'setBindGroup 1 meshBindGroup',
+                'setBindGroup 1 instanceBindGroup',
+                'setBindGroup 3 lightsBindGroup',
                 'end',
             ]);
         });
 
-        it('draws a geometry without indices by its vertices, with the index of the mesh as the first instance', () => {
+        it('draws a geometry without indices by its vertices at the index of its instance', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([
                 {
@@ -287,9 +331,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([5], [0]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([5], [0]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'draw 3 1 0 5',
@@ -297,7 +341,7 @@ describe('RendererRenderPhase', () => {
             ]);
         });
 
-        it('draws a geometry with indices by its indices, with the index of the mesh as the first instance', () => {
+        it('draws a geometry with indices by its indices at the index of its instance', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([
                 {
@@ -308,9 +352,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([5], [0]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([5], [0]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'setIndexBuffer indexBufferA uint16',
@@ -319,7 +363,7 @@ describe('RendererRenderPhase', () => {
             ]);
         });
 
-        it('draws every mesh of a batch with indices and sets its buffers once', () => {
+        it('draws every instance of a batch with indices and sets its buffers once', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([
                 {
@@ -330,9 +374,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([0, 2], [0, 0]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([0, 2], [0, 0]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'setIndexBuffer indexBufferA uint16',
@@ -365,9 +409,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([0, 1, 2], [0, 1, 2]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([0, 1, 2], [0, 1, 2]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'draw 3 1 0 0',
@@ -376,6 +420,50 @@ describe('RendererRenderPhase', () => {
                 'setPipeline renderPipelineB',
                 'draw 6 1 0 2',
                 'end',
+            ]);
+        });
+
+        it('sets the bind group of a material only when it changes, and none for a material without parameters', () => {
+            const { renderPhase, renderPasses } = createSubject();
+            const frameResources = createFrameResources([
+                {
+                    renderPipeline: 'renderPipelineA',
+                    materialBindGroup: 'materialBindGroupA',
+                    vertexBuffers: [],
+                    indexBuffer: null,
+                    drawCount: 3,
+                },
+                {
+                    renderPipeline: 'renderPipelineB',
+                    vertexBuffers: [],
+                    indexBuffer: null,
+                    drawCount: 3,
+                },
+                {
+                    renderPipeline: 'renderPipelineA',
+                    materialBindGroup: 'materialBindGroupB',
+                    vertexBuffers: [],
+                    indexBuffer: null,
+                    drawCount: 3,
+                },
+            ]);
+
+            const frameDrawList = createFrameDrawList([0, 1, 2, 3, 4], [0, 0, 1, 0, 2]);
+
+            renderPhase.execute(createFramePacket(), frameResources, frameDrawList);
+
+            const materialCommands = renderPasses[0].commands.filter((command) => {
+                return command.startsWith('setBindGroup 2') || command.startsWith('draw');
+            });
+
+            assert.deepEqual(materialCommands, [
+                'setBindGroup 2 materialBindGroupA',
+                'draw 3 1 0 0',
+                'draw 3 1 0 1',
+                'draw 3 1 0 2',
+                'draw 3 1 0 3',
+                'setBindGroup 2 materialBindGroupB',
+                'draw 3 1 0 4',
             ]);
         });
 
@@ -396,9 +484,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([0, 1], [0, 1]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([0, 1], [0, 1]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'setVertexBuffer 1 normalBuffer',
@@ -432,9 +520,9 @@ describe('RendererRenderPhase', () => {
                 },
             ]);
 
-            renderPhase.execute(frameResources, createFrameDrawList([0, 1, 2], [0, 1, 2]));
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([0, 1, 2], [0, 1, 2]));
 
-            assert.deepEqual(renderPasses[0].commands.slice(2), [
+            assert.deepEqual(renderPasses[0].commands.slice(SHARED_BIND_GROUP_COUNT), [
                 'setPipeline renderPipelineA',
                 'setVertexBuffer 0 positionBufferA',
                 'setIndexBuffer indexBufferA uint16',
@@ -446,11 +534,12 @@ describe('RendererRenderPhase', () => {
             ]);
         });
 
-        it('sets the render pipeline and the buffers again in the next frame', () => {
+        it('sets the render pipeline, the bind group of the material, and the buffers again in the next frame', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([
                 {
                     renderPipeline: 'renderPipelineA',
+                    materialBindGroup: 'materialBindGroupA',
                     vertexBuffers: ['positionBufferA'],
                     indexBuffer: 'indexBufferA',
                     drawCount: 36,
@@ -458,8 +547,8 @@ describe('RendererRenderPhase', () => {
             ]);
             const frameDrawList = createFrameDrawList([0], [0]);
 
-            renderPhase.execute(frameResources, frameDrawList);
-            renderPhase.execute(frameResources, frameDrawList);
+            renderPhase.execute(createFramePacket(), frameResources, frameDrawList);
+            renderPhase.execute(createFramePacket(), frameResources, frameDrawList);
 
             assert.deepEqual(renderPasses[2].commands, renderPasses[0].commands);
         });
