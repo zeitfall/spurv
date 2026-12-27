@@ -4,7 +4,7 @@ This document describes the current structure of the library and changes as the 
 
 ## Modules and layers
 
-[0010](decisions/0010-module-boundaries-and-layers.md) defines the rules for modules and layers. A row is added to the table of the modules whenever a module is created.
+[0039](decisions/0039-module-boundaries-and-layers.md) defines the rules for modules and layers. A row is added to the table of the modules whenever a module is created.
 
 | Layer | Module        | Responsibility                                              | Status  |
 | ----- | ------------- | ----------------------------------------------------------- | ------- |
@@ -40,7 +40,7 @@ A milestone is a vertical slice of the library that ends in a runnable example i
 | 3 | `03-renderer`    | The scene of `02-hierarchy` through the public API. `gpu`, `renderer`, components, `cameras`, `geometry`, `materials`, `meshes`.                                 | Done    |
 | 4 | `04-input`       | Keyboard and mouse input through actions and mapping contexts. `input`; a first-person camera that the example computes.                                         | Done    |
 | 5 | `05-controllers` | Orbit and fly camera controllers on top of `input`.                                                                                                              | Done    |
-| 6 | `06-lighting`    | Lights in physical units and a metallic-roughness material. `lights`; exposure; render views; HDR and tone mapping; predefined shapes; image tests, added first. | Planned |
+| 6 | `06-lighting`    | Lights in physical units and a metallic-roughness material. `lights`; exposure; render views; HDR and tone mapping; predefined shapes; image tests, added first. | Done    |
 | 7 | `07-textures`    | Textured materials. Image loading; samplers; mipmap generation; sRGB and linear data; normal maps with tangents; MSAA.                                           | Planned |
 | 8 | `08-gltf`        | Static scenes from glTF. All accessor formats; node hierarchies; alpha and double-sided materials; the release of GPU resources.                                 | Planned |
 

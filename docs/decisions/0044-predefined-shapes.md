@@ -1,6 +1,6 @@
 # 0044. Predefined shapes
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
 
 ## Context

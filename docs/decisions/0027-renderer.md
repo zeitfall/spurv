@@ -1,6 +1,6 @@
 # 0027. Renderer
 
-- Status: Accepted
+- Status: Superseded by 0038
 - Date: 2026-11-11
 
 ## Context

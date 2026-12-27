@@ -10,7 +10,7 @@ The input system of [0031](0031-input-system.md) receives its input from devices
 The answers build on these decisions:
 
 - [0005](0005-math-conventions.md), math conventions: world space is right-handed and Y-up.
-- [0010](0010-module-boundaries-and-layers.md), layers: every module except `gpu` and `renderer` is testable in Node.
+- [0039](0039-module-boundaries-and-layers.md), layers: every module except `gpu` and `renderer` is testable in Node.
 - [0014](0014-scene-and-scene-nodes.md), scene nodes: a class of the library named after a global interface of the DOM shadows that interface, and JavaScript gains nothing from flat data-oriented storage.
 - [0033](0033-scene-component-lifecycle.md), encapsulation: the TypeScript modifiers `private` and `readonly` are never relied on for protection, because plain JavaScript consumers bypass them.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is a frozen enum object, and both a value of the object and its string are accepted where its type is expected.

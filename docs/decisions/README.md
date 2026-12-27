@@ -57,7 +57,7 @@ The index lists the number, the title, and the status of each ADR.
 | [0007](0007-runtime-encapsulation.md)          | Runtime encapsulation and inheritance | Superseded by 0018 |
 | [0008](0008-const-objects-over-enums.md)       | Const objects instead of enums        | Superseded by 0025 |
 | [0009](0009-toolchain.md)                      | Toolchain                             | Superseded by 0017 |
-| [0010](0010-module-boundaries-and-layers.md)   | Module boundaries and layers          | Accepted           |
+| [0010](0010-module-boundaries-and-layers.md)   | Module boundaries and layers          | Superseded by 0039 |
 | [0011](0011-colocated-tests.md)                | Colocated tests                       | Accepted           |
 | [0012](0012-examples-via-public-api.md)        | Examples via the public API           | Superseded by 0017 |
 | [0013](0013-reversed-z-depth.md)               | Reversed-Z depth                      | Accepted           |
@@ -74,21 +74,21 @@ The index lists the number, the title, and the status of each ADR.
 | [0024](0024-geometry-and-vertex-data.md)       | Geometry and vertex data              | Accepted           |
 | [0025](0025-frozen-enum-objects.md)            | Frozen enum objects                   | Accepted           |
 | [0026](0026-scene-components-and-meshes.md)    | Scene components and meshes           | Accepted           |
-| [0027](0027-renderer.md)                       | Renderer                              | Accepted           |
-| [0028](0028-materials-and-shaders.md)          | Materials and shaders                 | Accepted           |
-| [0029](0029-render-world-and-gpu-resources.md) | Render world and GPU resources        | Accepted           |
+| [0027](0027-renderer.md)                       | Renderer                              | Superseded by 0038 |
+| [0028](0028-materials-and-shaders.md)          | Materials and shaders                 | Superseded by 0043 |
+| [0029](0029-render-world-and-gpu-resources.md) | Render world and GPU resources        | Superseded by 0043 |
 | [0030](0030-code-style-reasons.md)             | Reasons for code style rules          | Accepted           |
 | [0031](0031-input-system.md)                   | Input system                          | Accepted           |
 | [0032](0032-input-devices.md)                  | Input devices                         | Accepted           |
 | [0033](0033-scene-component-lifecycle.md)      | Scene component lifecycle             | Accepted           |
 | [0034](0034-controllers.md)                    | Controllers                           | Accepted           |
 | [0035](0035-scene-update-pass.md)              | Scene update pass                     | Accepted           |
-| [0036](0036-color-and-tone-mapping.md)         | Color and tone mapping                | Proposed           |
-| [0037](0037-golden-image-tests.md)             | Golden image tests                    | Proposed           |
-| [0038](0038-renderer-and-render-views.md)      | Renderer and render views             | Proposed           |
-| [0039](0039-module-boundaries-and-layers.md)   | Module boundaries and layers          | Proposed           |
-| [0040](0040-lights.md)                         | Lights                                | Proposed           |
-| [0041](0041-color.md)                          | Color                                 | Proposed           |
-| [0042](0042-exposure.md)                       | Exposure                              | Proposed           |
-| [0043](0043-standard-material.md)              | Standard material                     | Proposed           |
-| [0044](0044-predefined-shapes.md)              | Predefined shapes                     | Proposed           |
+| [0036](0036-color-and-tone-mapping.md)         | Color and tone mapping                | Accepted           |
+| [0037](0037-golden-image-tests.md)             | Golden image tests                    | Accepted           |
+| [0038](0038-renderer-and-render-views.md)      | Renderer and render views             | Accepted           |
+| [0039](0039-module-boundaries-and-layers.md)   | Module boundaries and layers          | Accepted           |
+| [0040](0040-lights.md)                         | Lights                                | Accepted           |
+| [0041](0041-color.md)                          | Color                                 | Accepted           |
+| [0042](0042-exposure.md)                       | Exposure                              | Accepted           |
+| [0043](0043-standard-material.md)              | Standard material                     | Accepted           |
+| [0044](0044-predefined-shapes.md)              | Predefined shapes                     | Accepted           |

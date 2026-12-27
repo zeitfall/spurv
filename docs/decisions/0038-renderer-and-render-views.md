@@ -1,6 +1,6 @@
 # 0038. Renderer and render views
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 
 ## Context
@@ -23,11 +23,11 @@ The decision builds on these ADRs:
 - [0021](0021-render-device.md), render device: an asynchronous static method creates a `RenderDevice`. `RenderDevice` reports errors through the events `devicelost`, `uncapturederror`, and `compilationerror`. It dispatches no `devicelost` event for the reason `destroyed`. The name `Device` is too general to identify the class outside its module.
 - [0022](0022-render-device-resources.md), device resources: a resize replaces a texture. A resize to the current size does nothing.
 - [0023](0023-camera-and-projection.md), cameras: a camera is a component of a node. The renderer passes the aspect ratio to the camera. A camera without a node throws an error. The renderer does not write to the main world.
-- [0029](0029-render-world-and-gpu-resources.md), render world: the extract phase is the only phase that reads the scene, its nodes, and the camera. The types of the data that the phases pass to one another carry the prefix `Render`.
 - [0035](0035-scene-update-pass.md), scene update: `scene.update()` updates the world matrices of the whole tree of the scene.
 - [0036](0036-color-and-tone-mapping.md), tone mapping: the tone mapper of a render view maps the whole image of a frame, which includes the clear color.
 - [0039](0039-module-boundaries-and-layers.md), module boundaries: `src/index.ts` defines the public API. Among the modules of the library, only `renderer` imports `gpu`, so `RenderDevice` is not part of the public API.
 - [0041](0041-color.md), color: a `Color` holds linear values. It is mutable, so a consumer can change it in place.
+- [0043](0043-standard-material.md), render world: the extract phase is the only phase that reads the scene, its nodes, and the camera. The types of the data that the phases pass to one another carry the prefix `Render`.
 
 ## Decision
 
@@ -53,7 +53,7 @@ These rules are kept from 0027, except the last rule. The last rule states the c
 - The getter `clearColor` returns the color that fills the image before the renderer draws the scene. The consumer changes this `Color` in place. A new render view has a dark gray clear color, whose linear components are 1/32.
 - Several render views may share a scene or a camera.
 - The name `RenderView` carries the prefix `Render`, so an import already states that the consumer passes the object to the renderer.
-- `RenderView` is the only type of the main world with the prefix that 0029 gives to the data of the phases. The record of the render world that describes a view is therefore named `RenderViewPacket`, after `RenderFramePacket`.
+- `RenderView` is the only type of the main world with the prefix that 0043 gives to the data of the phases. The record of the render world that describes a view is therefore named `RenderViewPacket`, after `RenderFramePacket`.
 - `RenderViewPacket` is introduced when the render world first separates the data of a view from the data of a frame. Until then, the data of the single view of a frame remain members of `RenderFramePacket`.
 
 ### Frame
@@ -111,4 +111,4 @@ These rules are kept from 0027 without a change.
 - The `target` of an event is an object of the device, so a listener cannot reach the renderer through the event.
 - The details of the events are objects of WebGPU, so the public API contains their types.
 - Automatic recovery, several render views of one canvas, and options of the device can be introduced later without a breaking change.
-- The ADRs 0029, [0031](0031-input-system.md), and [0033](0033-scene-component-lifecycle.md) cite 0027 for its rules. Once the status of this ADR becomes `Accepted`, they cite this ADR instead. This change is an editorial correction.
+- The ADRs [0031](0031-input-system.md) and [0033](0033-scene-component-lifecycle.md) cite 0027 for its rules. Once the status of this ADR becomes `Accepted`, they cite this ADR instead. This change is an editorial correction. The superseded ADR [0029](0029-render-world-and-gpu-resources.md) keeps its citation of 0027 as history.

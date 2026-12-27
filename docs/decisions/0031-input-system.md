@@ -9,9 +9,9 @@ Milestone 4 requires keyboard and pointer input ([architecture.md](../architectu
 
 The answers build on these decisions:
 
-- [0010](0010-module-boundaries-and-layers.md), layers: a module imports only from lower layers, and every module except `gpu` and `renderer` is testable in Node.
+- [0039](0039-module-boundaries-and-layers.md), layers: a module imports only from lower layers, and every module except `gpu` and `renderer` is testable in Node.
 - [0026](0026-scene-components-and-meshes.md), components: a component is found by its class rather than by a string, which preserves the type of the result and prevents collisions between names.
-- [0027](0027-renderer.md), renderer: the library owns no frame loop, the consumer calls `scene.update()` and `render` on every frame, and the method `destroy` releases what the renderer holds.
+- [0038](0038-renderer-and-render-views.md), renderer: the library owns no frame loop, the consumer calls `scene.update()` and `render` on every frame, and the method `destroy` releases what the renderer holds.
 - [code-style.md](../code-style.md#module-scope), code style: module-level state is forbidden, and the vague noun `Manager` is not used in names.
 
 Two engines serve as sources of knowledge. The Unity Input System collects events in a queue that an explicit update applies and binds actions to controls through bindings that the action holds, including composite bindings that build one value from several controls. Unreal Engine Enhanced Input separates an action, which declares an intent and the type of its value, from the mapping contexts that bind keys to actions, evaluates the contexts in the order of their priority, and keeps the runtime state of the actions of each player outside the actions.
@@ -32,7 +32,7 @@ Two engines serve as sources of knowledge. The Unity Input System collects event
 - The input system forms the module `input` in layer 1.
 - The module imports only `math`, which provides the two-dimensional vector that pointer motion and two-axis values of actions require.
 - The modules `scene` and `input` do not import each other.
-- Every class, enum object, and public type of the module begins with `Input`, so its names form one family in the flat public API, as the phases of the renderer begin with `Renderer` ([0029](0029-render-world-and-gpu-resources.md)).
+- Every class, enum object, and public type of the module begins with `Input`, so its names form one family in the flat public API, as the phases of the renderer begin with `Renderer` ([0043](0043-standard-material.md)).
 
 ### Entry point
 
@@ -46,7 +46,7 @@ Two engines serve as sources of knowledge. The Unity Input System collects event
 ### Frame update
 
 - The records that devices write ([0032](0032-input-devices.md)) enter one queue of the system, which preserves their order across devices. The listeners of devices, tests, and virtual devices enter records into the queue through `enqueueDeviceRecord`, after `InputSystem.QueueEvent` of the Unity Input System. `update` applies the queued records to the controls of the devices and then evaluates the actions, after the Unity Input System.
-- The consumer calls `update` once per frame, before any code that reads actions, because the library owns no frame loop (0027).
+- The consumer calls `update` once per frame, before any code that reads actions, because the library owns no frame loop (0038).
 - Every reader of an action observes the same state until the next update, and a press and a release that both occur between two updates are not lost.
 - A control that is both pressed and released between two updates is held during the next update and released during the update after it, so the triggers observe a press that lasts one update and the phase of the action reports it.
 - `update` takes no arguments while no trigger and no modifier measures a duration. The first trigger or modifier that does, such as a hold trigger or a scale by the duration of a frame, adds the current time in seconds as a parameter of `update`.

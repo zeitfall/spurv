@@ -5,7 +5,7 @@
 
 ## Context
 
-The module `gpu` provides the renderer with its access to WebGPU, and its plan leaves open which WebGPU objects the module wraps. WebGPU is already an explicit and usable API, and [0002](0002-webgpu-only.md) excludes a backend abstraction, so a wrapper has no second backend to conceal. [0010](0010-module-boundaries-and-layers.md) allows both `gpu` and `renderer` to use WebGPU directly and allows only `renderer` to import `gpu`, so the module serves internal code rather than the consumers of the library.
+The module `gpu` provides the renderer with its access to WebGPU, and its plan leaves open which WebGPU objects the module wraps. WebGPU is already an explicit and usable API, and [0002](0002-webgpu-only.md) excludes a backend abstraction, so a wrapper has no second backend to conceal. [0039](0039-module-boundaries-and-layers.md) allows both `gpu` and `renderer` to use WebGPU directly and allows only `renderer` to import `gpu`, so the module serves internal code rather than the consumers of the library.
 
 Certain work nevertheless recurs around WebGPU objects. Acquiring a device and surfacing its errors requires the same steps in every program, as [api-conventions.md](../api-conventions.md#webgpu) demands. The size of a `GPUTexture` or a `GPUBuffer` is immutable, so a resize destroys one object and creates another, and the depth texture of `02-hierarchy` already follows this sequence. The buffers of that example differ only in size and usage, so their creation repeats the same descriptor.
 

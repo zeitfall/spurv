@@ -18,7 +18,7 @@ spurv is a graphics library based on WebGPU and TypeScript.
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run build:library`           | Emits the ESM files and the `.d.ts` files to `dist/library/`                                                                                         |
 | `npm run check:types`             | Type-checks the sources, the tests, the scripts, the examples, and the Vite configuration                                                            |
-| `npm run check:imports`           | Checks the module boundaries and the layers ([0010](docs/decisions/0010-module-boundaries-and-layers.md))                                            |
+| `npm run check:imports`           | Checks the module boundaries and the layers ([0039](docs/decisions/0039-module-boundaries-and-layers.md))                                            |
 | `npm test`                        | Runs the unit tests and the golden image tests (`node:test`)                                                                                         |
 | `UPDATE_GOLDEN_IMAGES=1 npm test` | Runs the tests and writes each golden image that is missing or does not match the rendered image ([0037](docs/decisions/0037-golden-image-tests.md)) |
 | `npm run dev:examples`            | Serves the examples at `http://localhost:5173` with live reload ([0017](docs/decisions/0017-toolchain-and-examples.md))                              |
