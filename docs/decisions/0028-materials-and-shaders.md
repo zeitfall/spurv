@@ -1,6 +1,6 @@
 # 0028. Materials and shaders
 
-- Status: Accepted
+- Status: Superseded by 0043
 - Date: 2026-11-14
 
 ## Context

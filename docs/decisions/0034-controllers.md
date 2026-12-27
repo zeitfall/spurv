@@ -9,7 +9,7 @@ Milestone 5 ([architecture.md](../architecture.md#milestones)) requires orbit an
 
 The answers build on these decisions:
 
-- [0010](0010-module-boundaries-and-layers.md), layers: a module imports only from lower layers, and `scene` and `input` share layer 1.
+- [0039](0039-module-boundaries-and-layers.md), layers: a module imports only from lower layers, and `scene` and `input` share layer 1.
 - [0026](0026-scene-components-and-meshes.md), components: a node holds at most one component of each class, and the variants of a component are held inside it, as a `Camera` holds a `Projection`.
 - [0033](0033-scene-component-lifecycle.md), lifecycle: a component receives `attachedCallback(node)`, `detachedCallback(node)`, and `update(node, deltaTime)`, and `scene.update(time)` updates the components before the world matrices.
 - [0031](0031-input-system.md), input: the state of an action belongs to the system, `getActionState` returns the same state object on every call, an action is an intent that serves several systems, the priority of a context is a number and a larger priority comes first, and a modifier that scales a value by the duration of a frame is deferred.

@@ -1,6 +1,6 @@
 # 0036. Color and tone mapping
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 
 ## Context
@@ -14,10 +14,9 @@ The decision builds on these ADRs:
 - [0004](0004-frame-phases.md), frame phases: the render phase executes the passes of a frame. A frame graph replaces this phase later.
 - [0022](0022-render-device-resources.md), device resources: a resize of a texture replaces the texture. A resize to the current size does nothing. The getter `version` reveals a replacement to a consumer that retains a bind group created from the texture.
 - [0025](0025-frozen-enum-objects.md), enum objects: an enumeration is an object literal frozen with `Object.freeze`, from which its union type is derived.
-- [0028](0028-materials-and-shaders.md), shaders: a shader includes shared parts of WGSL code through a template literal. The variants of one shader require a new ADR. The module `shaders` holds the code that the shaders of materials share, such as the declarations of the bind groups that the renderer creates. This module lies below `materials` and `renderer`.
-- [0029](0029-render-world-and-gpu-resources.md), render world: the prepare phase creates the pipelines and retains them between frames. The result of the prepare phase is the frame resources, which hold the bind groups of a frame. The prepare phase creates the bind group of the meshes again when their buffer is replaced.
 - [0038](0038-renderer-and-render-views.md), renderer: the renderer resizes its depth texture to the size of the canvas at the start of every `render`. A setting that can differ between two views of the same scene through the same camera is a member of `RenderView`. Such a setting is never mutable state of the renderer or a member of the camera. The clear color is a member of `RenderView`. The extract phase is the only phase that reads the render view and its camera.
 - [0039](0039-module-boundaries-and-layers.md), module boundaries: a module imports another module only from a lower layer.
+- [0043](0043-standard-material.md), shaders and render world: a shader includes shared parts of WGSL code through a template literal. The variants of one shader require a new ADR. The module `shaders` holds the code that the shaders of materials share, such as the declarations of the bind groups that the renderer creates. This module lies below `materials` and `renderer`. The prepare phase creates the pipelines and retains them between frames. The result of the prepare phase is the frame resources, which hold the bind groups of a frame. The prepare phase creates the bind group of the instances again when their buffer is replaced.
 
 ## Decision
 
@@ -41,7 +40,7 @@ The decision builds on these ADRs:
 - A second render pass, the tone mapping pass, follows the main pass in the same command encoder. The tone mapping pass reads the HDR target, applies the tone mapper of the render view, and writes the result into the canvas.
 - The tone mapping pass draws one triangle that covers the canvas. The vertex shader generates the triangle from the vertex index, so the pass binds no vertex buffer.
 - The HDR target and the canvas have the same size, so the shader reads texels with `textureLoad` and requires no sampler.
-- The pipelines of the tone mapping pass share a pipeline layout of their own, with one bind group that holds the HDR target. [0043](0043-standard-material.md) decides the layouts of the pipelines that draw the batches of materials.
+- The pipelines of the tone mapping pass share a pipeline layout of their own, with one bind group that holds the HDR target. 0043 decides the layouts of the pipelines that draw the batches of materials.
 - The render phase fixes the order of the two passes.
 - The shader code of the tone mapping pass belongs to the module `renderer`, because it is a part of the renderer. This code is neither a material nor code that the shaders of materials share.
 

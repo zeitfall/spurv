@@ -17,7 +17,7 @@ The reasoning of 0009 about the library itself still holds. The consumers' bundl
 
 ## Decision
 
-The library keeps the toolchain of 0009. `tsc` type-checks the sources, tests, scripts, examples, and the Vite configuration through `tsconfig.json`. `tsc -p tsconfig.build.json` builds the library into `dist/library/` as unbundled ESM with `.d.ts` files, and the build uses only `@webgpu/types`, so library code cannot reference Node globals, whereas tests may use Node APIs. Tests run on the `.ts` sources directly under `node:test`. The import rules of [0010](0010-module-boundaries-and-layers.md) remain enforced by `scripts/check-imports.ts`. No formatter or linter is used for now, and Vitest is not adopted, since tests that need a GPU are still deferred.
+The library keeps the toolchain of 0009. `tsc` type-checks the sources, tests, scripts, examples, and the Vite configuration through `tsconfig.json`. `tsc -p tsconfig.build.json` builds the library into `dist/library/` as unbundled ESM with `.d.ts` files, and the build uses only `@webgpu/types`, so library code cannot reference Node globals, whereas tests may use Node APIs. Tests run on the `.ts` sources directly under `node:test`. The import rules of [0039](0039-module-boundaries-and-layers.md) remain enforced by `scripts/check-imports.ts`. No formatter or linter is used for now, and Vitest is not adopted, since tests that need a GPU are still deferred.
 
 The compiler constraints of 0009 also remain in force, because both Node type stripping and the per-file transform of Vite depend on them:
 

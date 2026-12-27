@@ -1,6 +1,6 @@
 # 0010. Module boundaries and layers
 
-- Status: Accepted
+- Status: Superseded by 0039
 - Date: 2026-10-27
 
 ## Context

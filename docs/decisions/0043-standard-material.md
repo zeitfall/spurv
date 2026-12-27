@@ -1,6 +1,6 @@
 # 0043. Standard material
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 
 ## Context
@@ -109,6 +109,8 @@ ramp = saturate(1 - (cosInner - cosAngle) / max(cosInner - cosOuter, minDifferen
 - The pipelines share the layouts of bind groups 0 and 1. The pipelines of materials with parameters also share the layout of bind group 2. The pipelines with lights also share the layout of bind group 3. 0029 gives every pipeline the same pipeline layout.
 - Bind group 3 follows bind group 2. The layout of bind group 2 varies between materials once materials have textures, in milestone 7. 0028 places the bind group whose layout varies last.
 - A render pass binds groups 0, 1, and 3 once. It binds group 2 when the material changes.
+- The prepare phase consists of parts. Each part owns the GPU resources of one subject, such as the camera, the lights, or the pipelines of the materials. 0029 makes the maps of the vertex buffers and of the index buffers fields of the prepare phase itself.
+- Only the class of the prepare phase writes to the frame resources, because no part receives them. The members of a part provide each resource that this class requires, such as a bind group or a pipeline.
 
 ### Tests
 
@@ -136,6 +138,8 @@ ramp = saturate(1 - (cosInner - cosAngle) / max(cosInner - cosOuter, minDifferen
 - One class of light source for point lights and spot lights: a point light would have cone angles and a housing that it ignores.
 - The lights in bind group 0, as in Bevy: one group would hold two subjects. The pipeline of a material without lighting would also include the lights.
 - An exposure that multiplies each light: Filament requires this for arithmetic in 16-bit floats, whereas the shaders of the library compute in 32-bit floats.
+- A class with a method `execute` for each step of the prepare phase: several classes would write to the frame resources. The record of a batch also holds resources of several subjects, so the step of the batches would depend on other steps.
+- A common interface of the parts that hold buffers, bind groups, or pipelines for the objects of a consumer: no code would use the interface, because the class of the prepare phase calls each part directly. These parts also use different keys and update a resource under different conditions.
 - The image tests next to the material, with an exception to the import rules: a lower module would depend on `renderer`.
 - The image tests in a directory of their own: the directory would require rules of its own. The test of `NormalMaterial` also belongs to `renderer` already.
 
