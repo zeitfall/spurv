@@ -78,6 +78,7 @@ function createBatch(index: number, geometry: Geometry, material: Material) {
 function createFramePacket(batches: RenderBatch[]) {
     const framePacket: RenderFramePacket = {
         clearColor: new Color(),
+        msaaSampleCount: 1,
         toneMapper: ToneMapper.PBR_NEUTRAL,
         cameraUniformArray: new Float32Array(20),
         instanceCount: batches.length,
@@ -116,7 +117,7 @@ describe('RendererPreparePhase', () => {
             assert.equal(frameResourcesA, frameResourcesB);
         });
 
-        it('provides the views of both textures and the bind group of the HDR texture for each canvas size', () => {
+        it('provides the views of the textures and the bind group of the HDR texture for each canvas size', () => {
             const { preparePhase, textures, bindGroups } = createSubject();
             const framePacket = createFramePacket([]);
 
@@ -135,6 +136,45 @@ describe('RendererPreparePhase', () => {
                 assert.equal(frameResources.hdrTextureView, hdrTexture.view);
                 assert.equal(frameResources.depthTextureView, depthTexture.view);
                 assert.equal(hdrTextureBindGroup.entries[0].resource, hdrTexture.view);
+            }
+        });
+
+        it('provides the view of the MSAA texture only for an MSAA sample count above 1', () => {
+            const { preparePhase, textures } = createSubject();
+            const framePacket = createFramePacket([]);
+
+            for (const msaaSampleCount of [1, 4, 1]) {
+                framePacket.msaaSampleCount = msaaSampleCount;
+
+                const { msaaTextureView } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                const msaaTexture = textures.find((texture) => {
+                    return texture.format === 'rgba16float' && texture.sampleCount === 4 && texture.destroyCount === 0;
+                }) ?? null;
+
+                if (msaaSampleCount === 1) {
+                    assert.equal(msaaTextureView, null);
+                    assert.equal(msaaTexture, null);
+                }
+                else {
+                    assert.ok(msaaTexture);
+                    assert.equal(msaaTextureView, msaaTexture.view);
+                }
+            }
+        });
+
+        it('gives the render pipeline of a batch the MSAA sample count of each frame', () => {
+            const { preparePhase, renderPipelines } = createSubject();
+            const framePacket = createFramePacket([createBatch(0, createTriangleGeometry(), new NormalMaterial())]);
+
+            for (const msaaSampleCount of [4, 1, 4]) {
+                framePacket.msaaSampleCount = msaaSampleCount;
+
+                const { batchRecords } = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                const { descriptor } = findFakeObject(renderPipelines, batchRecords[0].renderPipeline);
+
+                assert.deepEqual(descriptor.multisample, { count: msaaSampleCount });
             }
         });
 

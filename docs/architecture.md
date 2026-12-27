@@ -41,7 +41,7 @@ A milestone is a vertical slice of the library that ends in a runnable example i
 | 4 | `04-input`       | Keyboard and mouse input through actions and mapping contexts. `input`; a first-person camera that the example computes.                                         | Done    |
 | 5 | `05-controllers` | Orbit and fly camera controllers on top of `input`.                                                                                                              | Done    |
 | 6 | `06-lighting`    | Lights in physical units and a metallic-roughness material. `lights`; exposure; render views; HDR and tone mapping; predefined shapes; image tests, added first. | Done    |
-| 7 | `07-textures`    | Textured materials. Image loading; samplers; mipmap generation; sRGB and linear data; normal maps with tangents; MSAA.                                           | Planned |
+| 7 | `07-textures`    | Textured materials. Image loading; samplers; mipmap generation; sRGB and linear data; normal maps with tangents.                                                 | Planned |
 | 8 | `08-gltf`        | Static scenes from glTF. All accessor formats; node hierarchies; alpha and double-sided materials; the release of GPU resources.                                 | Planned |
 
 The milestones after milestone 8 have no numbers yet. Their intended order is as follows:

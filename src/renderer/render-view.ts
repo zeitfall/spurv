@@ -16,6 +16,7 @@ class RenderView {
     #camera: Camera;
 
     #clearColor: Color;
+    #msaaSampleCount: 1 | 4;
     #toneMapper: ToneMapper;
 
     /**
@@ -28,6 +29,7 @@ class RenderView {
      * of Camera.
      *
      * @remarks The clear color of a new render view is a dark gray.
+     * @remarks The MSAA sample count of a new render view is 4.
      * @remarks The tone mapper of a new render view is `PBR_NEUTRAL`.
      */
     constructor(scene: Scene, camera: Camera) {
@@ -38,6 +40,7 @@ class RenderView {
         this.#camera = camera;
 
         this.#clearColor = new Color(0.03125, 0.03125, 0.03125);
+        this.#msaaSampleCount = 4;
         this.#toneMapper = ToneMapper.PBR_NEUTRAL;
     }
 
@@ -64,6 +67,15 @@ class RenderView {
      */
     get clearColor() {
         return this.#clearColor;
+    }
+
+    /**
+     * The number of samples per pixel that smooth the edges of geometry in the image of this render view.
+     *
+     * @remarks A sample count of 1 disables MSAA, so the edges appear as steps.
+     */
+    get msaaSampleCount() {
+        return this.#msaaSampleCount;
     }
 
     /**
@@ -99,6 +111,26 @@ class RenderView {
         assertCamera(camera, 'setCamera');
 
         this.#camera = camera;
+
+        return this;
+    }
+
+    /**
+     * Sets this render view to the given MSAA sample count.
+     *
+     * @param msaaSampleCount - The number of samples per pixel.
+     *
+     * @throws RangeError if the given value is neither 1 nor 4.
+     *
+     * @remarks A sample count of 1 disables MSAA and can reduce the GPU memory that a frame requires.
+     * @remarks The first frame after a change can take longer than the frames that follow it.
+     */
+    setMSAASampleCount(msaaSampleCount: 1 | 4) {
+        if (msaaSampleCount !== 1 && msaaSampleCount !== 4) {
+            throw new RangeError(`RenderView.setMSAASampleCount: expected an MSAA sample count of 1 or 4, received ${msaaSampleCount}.`);
+        }
+
+        this.#msaaSampleCount = msaaSampleCount;
 
         return this;
     }

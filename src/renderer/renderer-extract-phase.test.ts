@@ -105,6 +105,23 @@ describe('RendererExtractPhase', () => {
             assert.deepEqual([clearColor.r, clearColor.g, clearColor.b], [0.25, 0.5, 0.75]);
         });
 
+        it('reads the MSAA sample count that the render view holds at the time of the call', () => {
+            const scene = new Scene();
+            const camera = appendCamera(scene);
+            const extractPhase = new RendererExtractPhase();
+            const renderView = new RenderView(scene, camera);
+
+            scene.update(0);
+
+            for (const msaaSampleCount of [4, 1, 4] as const) {
+                renderView.setMSAASampleCount(msaaSampleCount);
+
+                const framePacket = extractPhase.execute(renderView, CANVAS_ASPECT_RATIO);
+
+                assert.equal(framePacket.msaaSampleCount, msaaSampleCount);
+            }
+        });
+
         it('copies the tone mapper of the render view into the frame packet', () => {
             const scene = new Scene();
             const camera = appendCamera(scene);

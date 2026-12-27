@@ -24,6 +24,7 @@ interface RenderBatchRecord {
 
 interface RenderFramePacket {
     clearColor: Color;
+    msaaSampleCount: number;
     toneMapper: ToneMapper;
     cameraUniformArray: Float32Array;
     instanceCount: number;
@@ -40,6 +41,7 @@ interface RenderFramePacket {
 }
 
 interface RenderFrameResources {
+    msaaTextureView: GPUTextureView | null;
     hdrTextureView: GPUTextureView;
     hdrTextureBindGroup: GPUBindGroup;
     depthTextureView: GPUTextureView;

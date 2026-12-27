@@ -39,6 +39,12 @@ describe('RenderView', () => {
             assert.notEqual(new RenderView(new Scene(), createCamera()).clearColor, clearColor);
         });
 
+        it('creates a render view with an MSAA sample count of 4', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            assert.equal(renderView.msaaSampleCount, 4);
+        });
+
         it('creates a render view with the tone mapper PBR_NEUTRAL', () => {
             const renderView = new RenderView(new Scene(), createCamera());
 
@@ -94,6 +100,14 @@ describe('RenderView', () => {
             const renderView = new RenderView(new Scene(), createCamera());
 
             assert.throws(() => Object.assign(renderView, { camera: createCamera() }), TypeError);
+        });
+    });
+
+    describe('msaaSampleCount', () => {
+        it('throws on assignment', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            assert.throws(() => Object.assign(renderView, { msaaSampleCount: 1 }), TypeError);
         });
     });
 
@@ -190,6 +204,47 @@ describe('RenderView', () => {
             assert.throws(() => renderView.setCamera(null), TypeError);
 
             assert.equal(renderView.camera, camera);
+        });
+    });
+
+    describe('setMSAASampleCount()', () => {
+        it('assigns each sample count that WebGPU permits', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            for (const msaaSampleCount of [1, 4] as const) {
+                renderView.setMSAASampleCount(msaaSampleCount);
+
+                assert.equal(renderView.msaaSampleCount, msaaSampleCount);
+            }
+        });
+
+        it('returns this render view', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            assert.equal(renderView.setMSAASampleCount(1), renderView);
+        });
+
+        it('throws for a value that is neither 1 nor 4', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            for (const msaaSampleCount of [0, 2, 8, -4, 1.5, NaN, '4', null, undefined]) {
+                // @ts-expect-error TS2345: The argument is deliberately not a permitted sample count.
+                assert.throws(() => renderView.setMSAASampleCount(msaaSampleCount), {
+                    name: 'RangeError',
+                    message: /^RenderView\.setMSAASampleCount: /,
+                });
+            }
+        });
+
+        it('keeps the previous sample count when it throws', () => {
+            const renderView = new RenderView(new Scene(), createCamera());
+
+            renderView.setMSAASampleCount(1);
+
+            // @ts-expect-error TS2345: The argument is deliberately not a permitted sample count.
+            assert.throws(() => renderView.setMSAASampleCount(2), RangeError);
+
+            assert.equal(renderView.msaaSampleCount, 1);
         });
     });
 

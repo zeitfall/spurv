@@ -61,6 +61,8 @@ const X_AXIS = Object.freeze(new Vector3(1, 0, 0));
 const Y_AXIS = Object.freeze(new Vector3(0, 1, 0));
 const Z_AXIS = Object.freeze(new Vector3(0, 0, 1));
 
+const QUAD_EDGE_OFFSET = 0.25 * 2 / CANVAS_SIZE;
+
 const PBR_NEUTRAL_COLOR_OFFSET = 0.04;
 const COLOR_TOLERANCE = 0.01;
 const NORMAL_TOLERANCE = 0.02;
@@ -346,6 +348,42 @@ describe('Renderer', async () => {
         return color.map((component) => 2 * component - 1);
     }
 
+    async function readEdgeColors(msaaSampleCounts: Array<1 | 4>) {
+        const { renderer, canvasContext } = createSubject();
+
+        const scene = new Scene();
+        const quadNode = new SceneNode();
+        const camera = new Camera(new PerspectiveProjection(degreesToRadians(90), 0.1, 10));
+        const cameraNode = new SceneNode();
+        const normal = new Vector3(-2 / 3, 1 / 3, -2 / 3);
+
+        quadNode.addComponent(new Mesh(createTwoSidedQuadGeometry(normal), new NormalMaterial()));
+        quadNode.transform.position.set(1 + QUAD_EDGE_OFFSET, 0, 0);
+
+        cameraNode.addComponent(camera);
+        cameraNode.transform.position.set(0, 0, 1);
+
+        scene.root.addChild(quadNode).addChild(cameraNode);
+        scene.update(0);
+
+        const renderView = new RenderView(scene, camera);
+
+        renderView.clearColor.set(0.5, 0.2, 0.5);
+
+        const colors: number[][] = [];
+
+        for (const msaaSampleCount of msaaSampleCounts) {
+            renderer.render(renderView.setMSAASampleCount(msaaSampleCount));
+
+            const image = await readCanvasImage(canvasContext);
+            const pixelOffset = 4 * (CANVAS_SIZE * CANVAS_SIZE / 2 + CANVAS_SIZE / 2);
+
+            colors.push(decodeColor(image.pixels.subarray(pixelOffset, pixelOffset + 4)));
+        }
+
+        return colors;
+    }
+
     describe('render()', () => {
         it('draws the faces of a cube in the colors of their normals', async () => {
             const { renderer, canvasContext } = createSubject();
@@ -371,6 +409,27 @@ describe('Renderer', async () => {
             renderer.render(renderView);
 
             await assertGoldenImage(await readCanvasImage(canvasContext), 'renderer-normal-material-cube');
+        });
+
+        it('mixes the colors at an edge in linear space by the samples that the surface covers', async () => {
+            const [color] = await readEdgeColors([4]);
+
+            assertArrayClose(color, [0.25, 0.55, 0.25], COLOR_TOLERANCE);
+        });
+
+        it('draws the color at the center of a pixel without MSAA', async () => {
+            const [color] = await readEdgeColors([1]);
+
+            assertArrayClose(color, [1 / 6, 2 / 3, 1 / 6], COLOR_TOLERANCE);
+        });
+
+        it('applies a change of the MSAA sample count between two frames', async () => {
+            const [colorA, colorB, colorC, colorD] = await readEdgeColors([4, 1, 4, 1]);
+
+            assertArrayClose(colorA, [0.25, 0.55, 0.25], COLOR_TOLERANCE);
+            assertArrayClose(colorB, [1 / 6, 2 / 3, 1 / 6], COLOR_TOLERANCE);
+            assertArrayClose(colorC, [0.25, 0.55, 0.25], COLOR_TOLERANCE);
+            assertArrayClose(colorD, [1 / 6, 2 / 3, 1 / 6], COLOR_TOLERANCE);
         });
 
         it('keeps a normal perpendicular to its surface under a rotation and a scale that is not uniform', async () => {

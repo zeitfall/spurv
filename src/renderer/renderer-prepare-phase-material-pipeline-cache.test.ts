@@ -63,7 +63,7 @@ function createSubject() {
         bindGroupLayoutByIndex,
     );
 
-    return { materialPipelineCache, bindGroupLayoutByIndex, ...fakeDevice };
+    return { materialPipelineCache, renderTargetResources, bindGroupLayoutByIndex, ...fakeDevice };
 }
 
 function createAttributes() {
@@ -80,7 +80,7 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
 
             const renderPipeline = materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, createAttributes());
 
-            const { layout, vertex, fragment, primitive, depthStencil } = renderPipelines[0].descriptor;
+            const { layout, vertex, fragment, primitive, multisample, depthStencil } = renderPipelines[0].descriptor;
 
             assert.equal(renderPipeline, renderPipelines[0]);
             assert.equal(shaderModules[0].code, 'plain');
@@ -104,6 +104,7 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
             assert.equal(fragment.entryPoint, 'plainFragmentStage');
             assert.deepEqual(fragment.targets, [{ format: 'rgba16float' }]);
             assert.deepEqual(primitive, { topology: 'triangle-list', cullMode: 'back' });
+            assert.deepEqual(multisample, { count: 1 });
             assert.deepEqual(depthStencil, {
                 format: 'depth32float',
                 depthCompare: 'greater-equal',
@@ -154,6 +155,25 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
                 stepMode: 'vertex',
                 attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
             });
+        });
+
+        it('creates and retains a render pipeline for each MSAA sample count of the render targets', () => {
+            const { materialPipelineCache, renderTargetResources, shaderModules, renderPipelines } = createSubject();
+            const attributes = createAttributes();
+
+            const [renderPipelineA, renderPipelineB, renderPipelineC] = [1, 4, 1].map((msaaSampleCount) => {
+                renderTargetResources.update(800, 600, msaaSampleCount);
+
+                return materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, attributes);
+            });
+
+            assert.notEqual(renderPipelineB, renderPipelineA);
+            assert.equal(renderPipelineC, renderPipelineA);
+            assert.equal(shaderModules.length, 1);
+            assert.deepEqual(renderPipelines.map(({ descriptor }) => descriptor.multisample), [
+                { count: 1 },
+                { count: 4 },
+            ]);
         });
 
         it('lays out only the camera and the instances for a shader without parameters and lights', () => {

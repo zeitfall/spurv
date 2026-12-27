@@ -19,6 +19,11 @@ interface FakeCall {
 
 const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
 
+const TEXTURE_USAGE_WITHOUT_TRANSIENT_ATTACHMENT = Object.freeze({
+    TEXTURE_BINDING: 4,
+    RENDER_ATTACHMENT: 16,
+}) as unknown as GPUTextureUsage;
+
 function settle() {
     return new Promise((resolve) => {
         setImmediate(resolve);
@@ -126,7 +131,7 @@ describe('RenderDevice', () => {
     before(() => {
         Object.assign(globalThis, {
             GPUBufferUsage: { COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 },
-            GPUTextureUsage: { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 },
+            GPUTextureUsage: { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16, TRANSIENT_ATTACHMENT: 32 },
         });
     });
 
@@ -600,15 +605,61 @@ describe('RenderDevice', () => {
         });
     });
 
+    describe('createMultisampledTexture()', () => {
+        it('creates a transient render attachment of the given size, format, and sample count', () => {
+            const { device, calls } = createFakeDevice();
+
+            const result = device.createMultisampledTexture(800, 600, 'rgba16float', 4);
+            const call = findCall(calls, 'createTexture');
+
+            assert.equal(result.raw, call.result);
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'rgba16float', sampleCount: 4, usage: 48 });
+        });
+
+        it('creates a render attachment in a browser without transient attachments', (context) => {
+            const { device, calls } = createFakeDevice();
+
+            context.mock.property(globalThis, 'GPUTextureUsage', TEXTURE_USAGE_WITHOUT_TRANSIENT_ATTACHMENT);
+
+            device.createMultisampledTexture(800, 600, 'rgba16float', 4);
+
+            const call = findCall(calls, 'createTexture');
+
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'rgba16float', sampleCount: 4, usage: 16 });
+        });
+    });
+
     describe('createDepthTexture()', () => {
-        it('creates a depth32float render attachment of the given size', () => {
+        it('creates a transient depth32float render attachment of the given size with one sample per texel', () => {
             const { device, calls } = createFakeDevice();
 
             const result = device.createDepthTexture(800, 600);
             const call = findCall(calls, 'createTexture');
 
             assert.equal(result.raw, call.result);
-            assert.deepEqual(call.argument, { size: [800, 600], format: 'depth32float', usage: 16 });
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'depth32float', sampleCount: 1, usage: 48 });
+        });
+
+        it('creates a texture of the given sample count', () => {
+            const { device, calls } = createFakeDevice();
+
+            device.createDepthTexture(800, 600, 4);
+
+            const call = findCall(calls, 'createTexture');
+
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'depth32float', sampleCount: 4, usage: 48 });
+        });
+
+        it('creates a render attachment in a browser without transient attachments', (context) => {
+            const { device, calls } = createFakeDevice();
+
+            context.mock.property(globalThis, 'GPUTextureUsage', TEXTURE_USAGE_WITHOUT_TRANSIENT_ATTACHMENT);
+
+            device.createDepthTexture(800, 600);
+
+            const call = findCall(calls, 'createTexture');
+
+            assert.deepEqual(call.argument, { size: [800, 600], format: 'depth32float', sampleCount: 1, usage: 16 });
         });
     });
 

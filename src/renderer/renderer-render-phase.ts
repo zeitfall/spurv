@@ -12,46 +12,47 @@ class RendererRenderPhase {
     #renderDevice: RenderDevice;
     #canvasContext: GPUCanvasContext;
 
-    #hdrColorAttachment: GPURenderPassColorAttachment;
-    #depthStencilAttachment: GPURenderPassDepthStencilAttachment;
+    #mainRenderPassColorAttachment: GPURenderPassColorAttachment;
+    #mainRenderPassDepthStencilAttachment: GPURenderPassDepthStencilAttachment;
     #mainRenderPassDescriptor: GPURenderPassDescriptor;
 
     #boundVertexBuffers: GPUBuffer[];
 
     #canvasTextureViewDescriptor: GPUTextureViewDescriptor;
-    #canvasColorAttachment: GPURenderPassColorAttachment;
+
+    #toneMappingRenderPassColorAttachment: GPURenderPassColorAttachment;
     #toneMappingRenderPassDescriptor: GPURenderPassDescriptor;
 
     constructor(renderDevice: RenderDevice, canvasContext: GPUCanvasContext) {
         this.#renderDevice = renderDevice;
         this.#canvasContext = canvasContext;
 
-        this.#hdrColorAttachment = {
-            // @ts-expect-error TS2322: Each frame assigns the view of the HDR texture from its frame resources.
+        this.#mainRenderPassColorAttachment = {
+            // @ts-expect-error TS2322: Each frame assigns the view of its color texture from its frame resources.
             view: null,
             clearValue: [0, 0, 0, 1],
             loadOp: 'clear',
             storeOp: 'store',
         };
 
-        this.#depthStencilAttachment = {
+        this.#mainRenderPassDepthStencilAttachment = {
             // @ts-expect-error TS2322: Each frame assigns the view of the depth texture from its frame resources.
             view: null,
             depthClearValue: 0,
             depthLoadOp: 'clear',
-            depthStoreOp: 'store',
+            depthStoreOp: 'discard',
         };
 
         this.#mainRenderPassDescriptor = {
-            colorAttachments: [this.#hdrColorAttachment],
-            depthStencilAttachment: this.#depthStencilAttachment,
+            colorAttachments: [this.#mainRenderPassColorAttachment],
+            depthStencilAttachment: this.#mainRenderPassDepthStencilAttachment,
         };
 
         this.#boundVertexBuffers = [];
 
         this.#canvasTextureViewDescriptor = { format: renderDevice.preferredCanvasViewFormat };
 
-        this.#canvasColorAttachment = {
+        this.#toneMappingRenderPassColorAttachment = {
             // @ts-expect-error TS2322: The texture of the canvas exists only within a frame, which assigns its view.
             view: null,
             loadOp: 'clear',
@@ -59,7 +60,7 @@ class RendererRenderPhase {
         };
 
         this.#toneMappingRenderPassDescriptor = {
-            colorAttachments: [this.#canvasColorAttachment],
+            colorAttachments: [this.#toneMappingRenderPassColorAttachment],
         };
     }
 
@@ -82,11 +83,22 @@ class RendererRenderPhase {
         frameResources: RenderFrameResources,
         frameDrawList: RenderFrameDrawList,
     ) {
-        this.#hdrColorAttachment.view = frameResources.hdrTextureView;
-        // @ts-expect-error TS2345: Argument of type 'GPUColor | undefined' is not assignable to parameter of type 'ArrayLike<number>'.
-        framePacket.clearColor.writeToArray(this.#hdrColorAttachment.clearValue);
+        if (frameResources.msaaTextureView === null) {
+            this.#mainRenderPassColorAttachment.view = frameResources.hdrTextureView;
+            // @ts-expect-error TS2412: WebGPU treats an undefined resolve target as an absent one.
+            this.#mainRenderPassColorAttachment.resolveTarget = undefined;
+            this.#mainRenderPassColorAttachment.storeOp = 'store';
+        }
+        else {
+            this.#mainRenderPassColorAttachment.view = frameResources.msaaTextureView;
+            this.#mainRenderPassColorAttachment.resolveTarget = frameResources.hdrTextureView;
+            this.#mainRenderPassColorAttachment.storeOp = 'discard';
+        }
 
-        this.#depthStencilAttachment.view = frameResources.depthTextureView;
+        // @ts-expect-error TS2345: Argument of type 'GPUColor | undefined' is not assignable to parameter of type 'ArrayLike<number>'.
+        framePacket.clearColor.writeToArray(this.#mainRenderPassColorAttachment.clearValue);
+
+        this.#mainRenderPassDepthStencilAttachment.view = frameResources.depthTextureView;
 
         const renderPass = commandEncoder.beginRenderPass(this.#mainRenderPassDescriptor);
 
@@ -147,9 +159,9 @@ class RendererRenderPhase {
     }
 
     #encodeToneMappingRenderPass(commandEncoder: GPUCommandEncoder, frameResources: RenderFrameResources) {
-        const canvasTexture = this.#canvasContext.getCurrentTexture();
+        const canvasTextureView = this.#canvasContext.getCurrentTexture().createView(this.#canvasTextureViewDescriptor);
 
-        this.#canvasColorAttachment.view = canvasTexture.createView(this.#canvasTextureViewDescriptor);
+        this.#toneMappingRenderPassColorAttachment.view = canvasTextureView;
 
         const renderPass = commandEncoder.beginRenderPass(this.#toneMappingRenderPassDescriptor);
 

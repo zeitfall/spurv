@@ -1,7 +1,12 @@
 import type { RenderDevice, RenderDeviceTexture } from '../gpu/index.ts';
 
+const COLOR_TEXTURE_FORMAT = 'rgba16float';
+
 class RendererPreparePhaseRenderTargetResources {
     #renderDevice: RenderDevice;
+
+    #msaaSampleCount: number;
+    #msaaTexture: RenderDeviceTexture | null;
 
     #hdrTexture: RenderDeviceTexture;
     #hdrTextureVersion: number;
@@ -13,7 +18,10 @@ class RendererPreparePhaseRenderTargetResources {
     constructor(renderDevice: RenderDevice) {
         this.#renderDevice = renderDevice;
 
-        this.#hdrTexture = renderDevice.createColorTargetTexture(1, 1, 'rgba16float');
+        this.#msaaSampleCount = 1;
+        this.#msaaTexture = null;
+
+        this.#hdrTexture = renderDevice.createColorTargetTexture(1, 1, COLOR_TEXTURE_FORMAT);
         this.#hdrTextureVersion = this.#hdrTexture.version;
 
         this.#hdrTextureBindGroupLayout = renderDevice.createBindGroupLayout({
@@ -28,7 +36,19 @@ class RendererPreparePhaseRenderTargetResources {
 
         this.#hdrTextureBindGroup = this.#createHDRTextureBindGroup();
 
-        this.#depthTexture = renderDevice.createDepthTexture(1, 1);
+        this.#depthTexture = renderDevice.createDepthTexture(1, 1, this.#msaaSampleCount);
+    }
+
+    get msaaSampleCount() {
+        return this.#msaaSampleCount;
+    }
+
+    get msaaTextureView() {
+        if (this.#msaaTexture === null) {
+            return null;
+        }
+
+        return this.#msaaTexture.view;
     }
 
     get hdrTextureFormat() {
@@ -55,10 +75,34 @@ class RendererPreparePhaseRenderTargetResources {
         return this.#depthTexture.view;
     }
 
-    update(width: number, height: number) {
-        this.#updateHDRTextureResources(width, height);
+    update(width: number, height: number, msaaSampleCount: number) {
+        this.#msaaSampleCount = msaaSampleCount;
 
-        this.#depthTexture.resize(width, height);
+        this.#updateMSAATexture(width, height);
+        this.#updateHDRTextureResources(width, height);
+        this.#updateDepthTexture(width, height);
+    }
+
+    #updateMSAATexture(width: number, height: number) {
+        if (this.#msaaTexture !== null && this.#msaaTexture.raw.sampleCount === this.#msaaSampleCount) {
+            this.#msaaTexture.resize(width, height);
+
+            return;
+        }
+
+        if (this.#msaaTexture !== null) {
+            this.#msaaTexture.destroy();
+            this.#msaaTexture = null;
+        }
+
+        if (this.#msaaSampleCount !== 1) {
+            this.#msaaTexture = this.#renderDevice.createMultisampledTexture(
+                width,
+                height,
+                COLOR_TEXTURE_FORMAT,
+                this.#msaaSampleCount,
+            );
+        }
     }
 
     #updateHDRTextureResources(width: number, height: number) {
@@ -81,6 +125,17 @@ class RendererPreparePhaseRenderTargetResources {
                 },
             ],
         });
+    }
+
+    #updateDepthTexture(width: number, height: number) {
+        if (this.#depthTexture.raw.sampleCount === this.#msaaSampleCount) {
+            this.#depthTexture.resize(width, height);
+
+            return;
+        }
+
+        this.#depthTexture.destroy();
+        this.#depthTexture = this.#renderDevice.createDepthTexture(width, height, this.#msaaSampleCount);
     }
 }
 
