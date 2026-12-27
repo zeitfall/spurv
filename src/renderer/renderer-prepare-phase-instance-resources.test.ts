@@ -23,6 +23,7 @@ function createSubject() {
 function createFramePacket() {
     const framePacket: RenderFramePacket = {
         clearColor: new Color(),
+        msaaSampleCount: 1,
         toneMapper: ToneMapper.PBR_NEUTRAL,
         cameraUniformArray: new Float32Array(20),
         instanceCount: 0,

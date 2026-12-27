@@ -46,7 +46,7 @@ class RendererPreparePhaseMaterialPipelineCache {
             this.#renderPipelines.set(shader, renderPipelineByKey);
         }
 
-        let renderPipelineKey = '';
+        let renderPipelineKey = `${this.#renderTargetResources.msaaSampleCount}:`;
 
         for (const attribute of attributes) {
             renderPipelineKey += `${attribute.format}:`;
@@ -96,6 +96,9 @@ class RendererPreparePhaseMaterialPipelineCache {
             primitive: {
                 topology: 'triangle-list',
                 cullMode: 'back',
+            },
+            multisample: {
+                count: this.#renderTargetResources.msaaSampleCount,
             },
             depthStencil: {
                 format: this.#renderTargetResources.depthTextureFormat,

@@ -12,14 +12,38 @@ function createSubject() {
     const renderDevice = new RenderDevice(fakeDevice.gpuDevice, 'rgba8unorm');
     const renderTargetResources = new RendererPreparePhaseRenderTargetResources(renderDevice);
 
-    function findLiveTextures(format: GPUTextureFormat) {
-        return fakeDevice.textures.filter((texture) => texture.format === format && texture.destroyCount === 0);
+    function findLiveTextures(format: GPUTextureFormat, sampleCount: number) {
+        return fakeDevice.textures.filter((texture) => {
+            return texture.format === format && texture.sampleCount === sampleCount && texture.destroyCount === 0;
+        });
     }
 
     return { renderTargetResources, findLiveTextures, ...fakeDevice };
 }
 
 describe('RendererPreparePhaseRenderTargetResources', () => {
+    describe('msaaSampleCount', () => {
+        it('returns 1 before the first update and then the sample count of the last update', () => {
+            const { renderTargetResources } = createSubject();
+
+            assert.equal(renderTargetResources.msaaSampleCount, 1);
+
+            for (const msaaSampleCount of [4, 1]) {
+                renderTargetResources.update(800, 600, msaaSampleCount);
+
+                assert.equal(renderTargetResources.msaaSampleCount, msaaSampleCount);
+            }
+        });
+    });
+
+    describe('msaaTextureView', () => {
+        it('returns null before the first update', () => {
+            const { renderTargetResources } = createSubject();
+
+            assert.equal(renderTargetResources.msaaTextureView, null);
+        });
+    });
+
     describe('hdrTextureFormat', () => {
         it('returns the format of the HDR texture', () => {
             const { renderTargetResources } = createSubject();
@@ -46,7 +70,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
     describe('hdrTextureBindGroup', () => {
         it('holds the view of the HDR texture before the first update', () => {
             const { renderTargetResources, findLiveTextures, bindGroupLayouts, bindGroups } = createSubject();
-            const [hdrTexture] = findLiveTextures('rgba16float');
+            const [hdrTexture] = findLiveTextures('rgba16float', 1);
 
             assert.equal(bindGroups.length, 1);
             assert.equal(renderTargetResources.hdrTextureBindGroup, bindGroups[0]);
@@ -66,70 +90,157 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
     });
 
     describe('update()', () => {
-        it('gives both textures the given size', () => {
-            const { renderTargetResources, findLiveTextures } = createSubject();
+        it('gives the HDR and depth textures the given size and creates no MSAA texture for one sample', () => {
+            const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600);
+            renderTargetResources.update(800, 600, 1);
 
-            const hdrTextures = findLiveTextures('rgba16float');
-            const depthTextures = findLiveTextures('depth32float');
+            const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
+            const [hdrTexture] = findLiveTextures('rgba16float', 1);
+            const [depthTexture] = findLiveTextures('depth32float', 1);
 
-            assert.equal(hdrTextures.length, 1);
-            assert.equal(hdrTextures[0].width, 800);
-            assert.equal(hdrTextures[0].height, 600);
-            assert.equal(depthTextures.length, 1);
-            assert.equal(depthTextures[0].width, 800);
-            assert.equal(depthTextures[0].height, 600);
+            assert.equal(liveTextures.length, 2);
+            assert.equal(hdrTexture.width, 800);
+            assert.equal(hdrTexture.height, 600);
+            assert.equal(depthTexture.width, 800);
+            assert.equal(depthTexture.height, 600);
+            assert.equal(renderTargetResources.msaaTextureView, null);
         });
 
-        it('keeps the textures and the bind group while the size is unchanged', () => {
-            const { renderTargetResources, findLiveTextures, textures, bindGroups } = createSubject();
+        it('creates an MSAA texture with the size and the format of the HDR texture for 4 samples', () => {
+            const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600);
+            renderTargetResources.update(800, 600, 4);
 
-            const { hdrTextureBindGroup } = renderTargetResources;
-            const textureCount = textures.length;
-            const bindGroupCount = bindGroups.length;
+            const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
+            const [msaaTexture] = findLiveTextures('rgba16float', 4);
+            const [hdrTexture] = findLiveTextures('rgba16float', 1);
+            const [depthTexture] = findLiveTextures('depth32float', 4);
 
-            renderTargetResources.update(800, 600);
-
-            assert.equal(textures.length, textureCount);
-            assert.equal(findLiveTextures('rgba16float').length, 1);
-            assert.equal(findLiveTextures('depth32float').length, 1);
-            assert.equal(bindGroups.length, bindGroupCount);
-            assert.equal(renderTargetResources.hdrTextureBindGroup, hdrTextureBindGroup);
+            assert.equal(liveTextures.length, 3);
+            assert.equal(msaaTexture.width, 800);
+            assert.equal(msaaTexture.height, 600);
+            assert.equal(hdrTexture.width, 800);
+            assert.equal(hdrTexture.height, 600);
+            assert.equal(depthTexture.width, 800);
+            assert.equal(depthTexture.height, 600);
+            assert.equal(renderTargetResources.msaaTextureView, msaaTexture.view);
+            assert.equal(renderTargetResources.hdrTextureView, hdrTexture.view);
+            assert.equal(renderTargetResources.depthTextureView, depthTexture.view);
         });
 
-        it('replaces both textures and their views when the size changes', () => {
-            const { renderTargetResources, findLiveTextures } = createSubject();
+        it('keeps the textures and the bind group while the size and the sample count are unchanged', () => {
+            for (const msaaSampleCount of [1, 4]) {
+                const { renderTargetResources, textures, bindGroups } = createSubject();
 
-            renderTargetResources.update(800, 600);
+                renderTargetResources.update(800, 600, msaaSampleCount);
 
-            const [hdrTextureA] = findLiveTextures('rgba16float');
-            const [depthTextureA] = findLiveTextures('depth32float');
+                const {
+                    msaaTextureView,
+                    hdrTextureView,
+                    hdrTextureBindGroup,
+                    depthTextureView,
+                } = renderTargetResources;
 
-            renderTargetResources.update(400, 300);
+                const textureCount = textures.length;
+                const bindGroupCount = bindGroups.length;
 
-            const [hdrTextureB] = findLiveTextures('rgba16float');
-            const [depthTextureB] = findLiveTextures('depth32float');
+                renderTargetResources.update(800, 600, msaaSampleCount);
 
-            assert.equal(hdrTextureA.destroyCount, 1);
-            assert.equal(depthTextureA.destroyCount, 1);
-            assert.equal(hdrTextureB.width, 400);
-            assert.equal(hdrTextureB.height, 300);
-            assert.equal(depthTextureB.width, 400);
-            assert.equal(depthTextureB.height, 300);
-            assert.equal(renderTargetResources.hdrTextureView, hdrTextureB.view);
-            assert.equal(renderTargetResources.depthTextureView, depthTextureB.view);
+                assert.equal(textures.length, textureCount);
+                assert.equal(bindGroups.length, bindGroupCount);
+                assert.equal(renderTargetResources.msaaTextureView, msaaTextureView);
+                assert.equal(renderTargetResources.hdrTextureView, hdrTextureView);
+                assert.equal(renderTargetResources.hdrTextureBindGroup, hdrTextureBindGroup);
+                assert.equal(renderTargetResources.depthTextureView, depthTextureView);
+            }
+        });
+
+        it('replaces every texture and its view when the size changes', () => {
+            const { renderTargetResources, findLiveTextures, textures } = createSubject();
+
+            renderTargetResources.update(800, 600, 4);
+
+            const texturesA = textures.filter((texture) => texture.destroyCount === 0);
+
+            renderTargetResources.update(400, 300, 4);
+
+            const texturesB = textures.filter((texture) => texture.destroyCount === 0);
+            const [msaaTexture] = findLiveTextures('rgba16float', 4);
+            const [hdrTexture] = findLiveTextures('rgba16float', 1);
+            const [depthTexture] = findLiveTextures('depth32float', 4);
+
+            assert.deepEqual(texturesA.map((texture) => texture.destroyCount), [1, 1, 1]);
+            assert.deepEqual(texturesB.map(({ width, height }) => [width, height]), [
+                [400, 300],
+                [400, 300],
+                [400, 300],
+            ]);
+            assert.equal(renderTargetResources.msaaTextureView, msaaTexture.view);
+            assert.equal(renderTargetResources.hdrTextureView, hdrTexture.view);
+            assert.equal(renderTargetResources.depthTextureView, depthTexture.view);
+        });
+
+        it('replaces only the MSAA and depth textures when the sample count changes', () => {
+            const { renderTargetResources, findLiveTextures, textures } = createSubject();
+
+            renderTargetResources.update(800, 600, 1);
+
+            const { hdrTextureView, hdrTextureBindGroup } = renderTargetResources;
+
+            for (const msaaSampleCount of [4, 1, 4]) {
+                const { depthTextureView } = renderTargetResources;
+
+                renderTargetResources.update(800, 600, msaaSampleCount);
+
+                const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
+                const msaaTextureViews = findLiveTextures('rgba16float', 4).map((texture) => texture.view);
+                const [msaaTextureView = null] = msaaTextureViews;
+                const [depthTexture] = findLiveTextures('depth32float', msaaSampleCount);
+                const msaaTextureCount = msaaSampleCount === 1 ? 0 : 1;
+
+                assert.equal(liveTextures.length, 2 + msaaTextureCount);
+                assert.equal(msaaTextureViews.length, msaaTextureCount);
+                assert.equal(renderTargetResources.msaaTextureView, msaaTextureView);
+                assert.notEqual(renderTargetResources.depthTextureView, depthTextureView);
+                assert.equal(renderTargetResources.depthTextureView, depthTexture.view);
+                assert.equal(renderTargetResources.hdrTextureView, hdrTextureView);
+                assert.equal(renderTargetResources.hdrTextureBindGroup, hdrTextureBindGroup);
+            }
+        });
+
+        it('applies a size and a sample count that change together', () => {
+            const { renderTargetResources, textures } = createSubject();
+
+            function readLiveTextures() {
+                const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
+
+                return liveTextures.map(({ format, width, height, sampleCount }) => {
+                    return `${format} ${width} ${height} ${sampleCount}`;
+                }).sort();
+            }
+
+            renderTargetResources.update(800, 600, 1);
+            renderTargetResources.update(400, 300, 4);
+
+            assert.deepEqual(readLiveTextures(), [
+                'depth32float 400 300 4',
+                'rgba16float 400 300 1',
+                'rgba16float 400 300 4',
+            ]);
+
+            renderTargetResources.update(200, 100, 1);
+
+            assert.deepEqual(readLiveTextures(), ['depth32float 200 100 1', 'rgba16float 200 100 1']);
         });
 
         it('binds the view of the current HDR texture after each change of the size', () => {
             const { renderTargetResources, findLiveTextures, bindGroupLayouts, bindGroups } = createSubject();
 
             for (const width of [800, 400]) {
-                renderTargetResources.update(width, 300);
+                renderTargetResources.update(width, 300, 4);
 
-                const [hdrTexture] = findLiveTextures('rgba16float');
+                const [hdrTexture] = findLiveTextures('rgba16float', 1);
                 const bindGroup = bindGroups[bindGroups.length - 1];
 
                 assert.equal(renderTargetResources.hdrTextureBindGroup, bindGroup);

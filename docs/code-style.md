@@ -616,6 +616,7 @@ The parameters of all functions, methods and constructors included, follow these
 - Boolean parameters are not used. Separate methods or an options property express the choice.
 - Value types take positional parameters, with default values for the optional ones.
 - A `#private` method on a hot path takes positional parameters, whatever their number. The same rule applies to a function on a hot path that the `index.ts` of its module does not re-export.
+- A method with four parameters takes positional parameters when the other methods of its class that create the same kind of object have fewer.
 - Any other function takes an options object when it has more than three parameters or more than one optional parameter: `new ClassA({ optionA, optionB })`.
 - A single optional parameter is positional, stands last, and has a default value: `methodA(array, arrayOffset = 0)`.
 - A method has exactly one signature. A parameter never selects the behavior of a method by its type. Each accepted type takes a separate method.

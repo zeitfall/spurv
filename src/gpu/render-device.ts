@@ -294,18 +294,49 @@ class RenderDevice {
     }
 
     /**
-     * Creates a depth texture with the given width and height.
+     * Creates a multisampled texture with the given width, height, format, and sample count.
      *
      * @param width - The width of the texture.
      * @param height - The height of the texture.
+     * @param format - The format of the texture.
+     * @param sampleCount - The number of samples per texel.
      *
      * @remarks The width and the height are in texels.
+     * @remarks A render pass writes to the texture as a color attachment.
+     * @remarks A render pass clears the texture when it begins and discards the contents when it ends.
+     * @remarks A shader cannot read the texture.
      */
-    createDepthTexture(width: number, height: number) {
+    createMultisampledTexture(
+        width: number,
+        height: number,
+        format: GPUTextureFormat,
+        sampleCount: number,
+    ) {
+        return RenderDeviceTexture.create(this.#gpuDevice, {
+            size: [width, height],
+            format,
+            sampleCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TRANSIENT_ATTACHMENT,
+        });
+    }
+
+    /**
+     * Creates a depth texture with the given width, height, and sample count.
+     *
+     * @param width - The width of the texture.
+     * @param height - The height of the texture.
+     * @param sampleCount - The number of samples per texel.
+     *
+     * @remarks The width and the height are in texels.
+     * @remarks A render pass clears the texture when it begins and discards the contents when it ends.
+     * @remarks A shader cannot read the texture.
+     */
+    createDepthTexture(width: number, height: number, sampleCount = 1) {
         return RenderDeviceTexture.create(this.#gpuDevice, {
             size: [width, height],
             format: 'depth32float',
-            usage: GPUTextureUsage.RENDER_ATTACHMENT,
+            sampleCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TRANSIENT_ATTACHMENT,
         });
     }
 

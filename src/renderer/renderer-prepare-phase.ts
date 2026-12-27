@@ -63,6 +63,7 @@ class RendererPreparePhase {
         this.#batchRecords = new WeakMap();
 
         this.#frameResources = {
+            msaaTextureView: this.#renderTargetResources.msaaTextureView,
             hdrTextureView: this.#renderTargetResources.hdrTextureView,
             hdrTextureBindGroup: this.#renderTargetResources.hdrTextureBindGroup,
             depthTextureView: this.#renderTargetResources.depthTextureView,
@@ -76,7 +77,7 @@ class RendererPreparePhase {
     }
 
     execute(framePacket: RenderFramePacket, canvasWidth: number, canvasHeight: number) {
-        this.#prepareRenderTargetResources(canvasWidth, canvasHeight);
+        this.#prepareRenderTargetResources(framePacket, canvasWidth, canvasHeight);
         this.#prepareCameraResources(framePacket);
         this.#prepareInstanceResources(framePacket);
         this.#prepareBatchRecords(framePacket);
@@ -86,9 +87,10 @@ class RendererPreparePhase {
         return this.#frameResources;
     }
 
-    #prepareRenderTargetResources(canvasWidth: number, canvasHeight: number) {
-        this.#renderTargetResources.update(canvasWidth, canvasHeight);
+    #prepareRenderTargetResources(framePacket: RenderFramePacket, canvasWidth: number, canvasHeight: number) {
+        this.#renderTargetResources.update(canvasWidth, canvasHeight, framePacket.msaaSampleCount);
 
+        this.#frameResources.msaaTextureView = this.#renderTargetResources.msaaTextureView;
         this.#frameResources.hdrTextureView = this.#renderTargetResources.hdrTextureView;
         this.#frameResources.hdrTextureBindGroup = this.#renderTargetResources.hdrTextureBindGroup;
         this.#frameResources.depthTextureView = this.#renderTargetResources.depthTextureView;
@@ -111,13 +113,17 @@ class RendererPreparePhase {
 
         for (let batchIndex = 0; batchIndex < batchCount; batchIndex++) {
             const batch = framePacket.batches[batchIndex];
-            const { geometry, material } = batch;
 
             const attributes = this.#collectRequiredAttributes(batch);
-            const renderPipeline = this.#materialPipelineCache.getOrCreateRenderPipeline(material.shader, attributes);
-            const materialBindGroup = this.#materialCache.updateOrCreateBindGroup(material);
+
+            const renderPipeline = this.#materialPipelineCache.getOrCreateRenderPipeline(
+                batch.material.shader,
+                attributes,
+            );
+
+            const materialBindGroup = this.#materialCache.updateOrCreateBindGroup(batch.material);
             const vertexBuffers = this.#updateOrCreateVertexBuffers(attributes);
-            const indexBuffer = this.#geometryCache.updateOrCreateIndexBuffer(geometry);
+            const indexBuffer = this.#geometryCache.updateOrCreateIndexBuffer(batch.geometry);
 
             this.#frameResources.batchRecords[batchIndex] = this.#updateOrCreateBatchRecord(
                 batch,

@@ -20,10 +20,13 @@ const SHARED_BIND_GROUP_COUNT = 3;
 
 interface FakeRenderPass {
     colorView: unknown;
+    colorResolveTarget: unknown;
     colorLoadOp: GPULoadOp;
+    colorStoreOp: GPUStoreOp;
     colorClearValue: unknown;
     depthView: unknown;
     depthLoadOp: unknown;
+    depthStoreOp: unknown;
     depthClearValue: unknown;
     commands: string[];
 }
@@ -55,10 +58,13 @@ function createFakeDevice() {
 
                 const renderPass: FakeRenderPass = {
                     colorView: colorAttachment.view,
+                    colorResolveTarget: colorAttachment.resolveTarget,
                     colorLoadOp: colorAttachment.loadOp,
+                    colorStoreOp: colorAttachment.storeOp,
                     colorClearValue: colorAttachment.clearValue ?? null,
                     depthView: null,
                     depthLoadOp: null,
+                    depthStoreOp: null,
                     depthClearValue: null,
                     commands,
                 };
@@ -66,6 +72,7 @@ function createFakeDevice() {
                 if (depthStencilAttachment !== null) {
                     renderPass.depthView = depthStencilAttachment.view;
                     renderPass.depthLoadOp = depthStencilAttachment.depthLoadOp ?? null;
+                    renderPass.depthStoreOp = depthStencilAttachment.depthStoreOp ?? null;
                     renderPass.depthClearValue = depthStencilAttachment.depthClearValue ?? null;
                 }
 
@@ -141,6 +148,7 @@ function createSubject() {
 function createFramePacket() {
     const framePacket: RenderFramePacket = {
         clearColor: new Color(),
+        msaaSampleCount: 1,
         toneMapper: ToneMapper.PBR_NEUTRAL,
         cameraUniformArray: new Float32Array(20),
         instanceCount: 0,
@@ -201,6 +209,7 @@ function createFrameResources(batchRecordOptions: FakeBatchRecordOptions[]) {
     });
 
     const frameResources: RenderFrameResources = {
+        msaaTextureView: null,
         hdrTextureView: findOrCreateLabeled<GPUTextureView>('hdrTextureView'),
         hdrTextureBindGroup: findOrCreateLabeled<GPUBindGroup>('hdrTextureBindGroup'),
         depthTextureView: findOrCreateLabeled<GPUTextureView>('depthTextureView'),
@@ -237,17 +246,50 @@ describe('RendererRenderPhase', () => {
             assert.equal(submissions[0].length, 1);
         });
 
-        it('draws the main pass into the HDR texture and the depth texture of the frame resources', () => {
+        it('draws the main pass into the HDR texture and the depth texture without an MSAA texture', () => {
             const { renderPhase, renderPasses } = createSubject();
             const frameResources = createFrameResources([]);
 
             renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([], []));
 
             assert.equal(renderPasses[0].colorView, frameResources.hdrTextureView);
+            assert.equal(renderPasses[0].colorResolveTarget, undefined);
+            assert.equal(renderPasses[0].colorStoreOp, 'store');
             assert.equal(renderPasses[0].depthView, frameResources.depthTextureView);
+            assert.equal(renderPasses[0].depthStoreOp, 'discard');
         });
 
-        it('clears the HDR texture to the opaque clear color and the depth to 0 in the main pass', () => {
+        it('draws the main pass into the MSAA texture and resolves it into the HDR texture', () => {
+            const { renderPhase, renderPasses } = createSubject();
+            const frameResources = createFrameResources([]);
+
+            frameResources.msaaTextureView = {} as unknown as GPUTextureView;
+
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([], []));
+
+            assert.equal(renderPasses[0].colorView, frameResources.msaaTextureView);
+            assert.equal(renderPasses[0].colorResolveTarget, frameResources.hdrTextureView);
+            assert.equal(renderPasses[0].colorStoreOp, 'discard');
+            assert.equal(renderPasses[0].depthView, frameResources.depthTextureView);
+            assert.equal(renderPasses[0].depthStoreOp, 'discard');
+        });
+
+        it('leaves the resolve target undefined in a frame without an MSAA texture that follows one with it', () => {
+            const { renderPhase, renderPasses } = createSubject();
+            const frameResources = createFrameResources([]);
+
+            frameResources.msaaTextureView = {} as unknown as GPUTextureView;
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([], []));
+
+            frameResources.msaaTextureView = null;
+            renderPhase.execute(createFramePacket(), frameResources, createFrameDrawList([], []));
+
+            assert.equal(renderPasses[2].colorView, frameResources.hdrTextureView);
+            assert.equal(renderPasses[2].colorResolveTarget, undefined);
+            assert.equal(renderPasses[2].colorStoreOp, 'store');
+        });
+
+        it('clears the color to the opaque clear color and the depth to 0 in the main pass', () => {
             const { renderPhase, renderPasses } = createSubject();
             const framePacket = createFramePacket();
 

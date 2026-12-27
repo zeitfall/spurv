@@ -92,3 +92,4 @@ The index lists the number, the title, and the status of each ADR.
 | [0042](0042-exposure.md)                       | Exposure                              | Accepted           |
 | [0043](0043-standard-material.md)              | Standard material                     | Accepted           |
 | [0044](0044-predefined-shapes.md)              | Predefined shapes                     | Accepted           |
+| [0045](0045-msaa.md)                           | MSAA                                  | Accepted           |

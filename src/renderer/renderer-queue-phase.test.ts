@@ -19,6 +19,7 @@ function createRenderPipeline() {
 function createFramePacket(instanceIndexToBatchIndex: number[]) {
     const framePacket: RenderFramePacket = {
         clearColor: new Color(),
+        msaaSampleCount: 1,
         toneMapper: ToneMapper.PBR_NEUTRAL,
         cameraUniformArray: new Float32Array(20),
         instanceCount: instanceIndexToBatchIndex.length,
@@ -39,6 +40,7 @@ function createFramePacket(instanceIndexToBatchIndex: number[]) {
 
 function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
     const frameResources: RenderFrameResources = {
+        msaaTextureView: null,
         hdrTextureView: {} as unknown as GPUTextureView,
         hdrTextureBindGroup: {} as unknown as GPUBindGroup,
         depthTextureView: {} as unknown as GPUTextureView,

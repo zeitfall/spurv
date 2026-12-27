@@ -44,6 +44,7 @@ class RendererExtractPhase {
         this.#frameIndex = 0;
         this.#framePacket = {
             clearColor: new Color(),
+            msaaSampleCount: 1,
             toneMapper: ToneMapper.PBR_NEUTRAL,
             cameraUniformArray: new Float32Array(20),
             instanceCount: 0,
@@ -70,6 +71,7 @@ class RendererExtractPhase {
 
     #updateRenderViewPart(renderView: RenderView) {
         this.#framePacket.clearColor.copy(renderView.clearColor);
+        this.#framePacket.msaaSampleCount = renderView.msaaSampleCount;
         this.#framePacket.toneMapper = renderView.toneMapper;
     }
 

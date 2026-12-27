@@ -292,8 +292,10 @@ function findLiveBuffersWithUsage(buffers: FakeBuffer[], usage: number) {
     return buffers.filter((buffer) => (buffer.usage & usage) !== 0 && buffer.destroyCount === 0);
 }
 
-function findLiveTexturesWithFormat(textures: FakeTexture[], format: GPUTextureFormat) {
-    return textures.filter((texture) => texture.format === format && texture.destroyCount === 0);
+function findLiveTextures(textures: FakeTexture[], format: GPUTextureFormat, sampleCount: number) {
+    return textures.filter((texture) => {
+        return texture.format === format && texture.sampleCount === sampleCount && texture.destroyCount === 0;
+    });
 }
 
 function findPassCallArguments(passCalls: FakePassCall[], method: string) {
@@ -435,18 +437,20 @@ describe('Renderer', () => {
     });
 
     describe('render()', () => {
-        it('submits a main pass into the HDR texture and a tone mapping pass into the canvas', () => {
+        it('submits a main pass that resolves into the HDR texture and a tone mapping pass into the canvas', () => {
             const { renderer, canvasView, textures, renderPassDescriptors, submissions } = createSubject();
 
             renderer.render(new RenderView(new Scene(), createCamera()));
 
             const [mainRenderPassDescriptor, toneMappingRenderPassDescriptor] = renderPassDescriptors;
-            const [hdrTexture] = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
-            const [depthTexture] = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+            const [msaaTexture] = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 4);
+            const [hdrTexture] = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 1);
+            const [depthTexture] = findLiveTextures(textures, DEPTH_TEXTURE_FORMAT, 4);
             const depthStencilAttachment = mainRenderPassDescriptor.depthStencilAttachment ?? null;
 
             assert.equal(renderPassDescriptors.length, 2);
-            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, hdrTexture.createView());
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, msaaTexture.createView());
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).resolveTarget, hdrTexture.createView());
             assert.ok(depthStencilAttachment);
             assert.equal(depthStencilAttachment.view, depthTexture.createView());
             assert.equal(readColorAttachment(toneMappingRenderPassDescriptor).view, canvasView);
@@ -454,14 +458,18 @@ describe('Renderer', () => {
             assert.equal(submissions.length, 1);
         });
 
-        it('creates the HDR texture and the depth texture at the size of the canvas', () => {
+        it('creates the MSAA, HDR, and depth textures at the size of the canvas', () => {
             const { renderer, textures } = createSubject(800, 600);
 
             renderer.render(new RenderView(new Scene(), createCamera()));
 
-            const hdrTextures = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
-            const depthTextures = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+            const msaaTextures = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 4);
+            const hdrTextures = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 1);
+            const depthTextures = findLiveTextures(textures, DEPTH_TEXTURE_FORMAT, 4);
 
+            assert.equal(msaaTextures.length, 1);
+            assert.equal(msaaTextures[0].width, 800);
+            assert.equal(msaaTextures[0].height, 600);
             assert.equal(hdrTextures.length, 1);
             assert.equal(hdrTextures[0].width, 800);
             assert.equal(hdrTextures[0].height, 600);
@@ -492,15 +500,19 @@ describe('Renderer', () => {
             renderer.render(new RenderView(new Scene(), createCamera()));
 
             const mainRenderPassDescriptor = renderPassDescriptors[2];
-            const [hdrTexture] = findLiveTexturesWithFormat(textures, HDR_TEXTURE_FORMAT);
-            const [depthTexture] = findLiveTexturesWithFormat(textures, DEPTH_TEXTURE_FORMAT);
+            const [msaaTexture] = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 4);
+            const [hdrTexture] = findLiveTextures(textures, HDR_TEXTURE_FORMAT, 1);
+            const [depthTexture] = findLiveTextures(textures, DEPTH_TEXTURE_FORMAT, 4);
             const depthStencilAttachment = mainRenderPassDescriptor.depthStencilAttachment ?? null;
 
+            assert.equal(msaaTexture.width, 1024);
+            assert.equal(msaaTexture.height, 768);
             assert.equal(hdrTexture.width, 1024);
             assert.equal(hdrTexture.height, 768);
             assert.equal(depthTexture.width, 1024);
             assert.equal(depthTexture.height, 768);
-            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, hdrTexture.createView());
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).view, msaaTexture.createView());
+            assert.equal(readColorAttachment(mainRenderPassDescriptor).resolveTarget, hdrTexture.createView());
             assert.ok(depthStencilAttachment);
             assert.equal(depthStencilAttachment.view, depthTexture.createView());
         });
