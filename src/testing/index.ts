@@ -2,6 +2,7 @@ export { assertClose, assertArrayClose } from './assert-close.ts';
 export { assertGoldenImage } from './assert-golden-image.ts';
 export { assertArrayIdentical } from './assert-identical.ts';
 export { createFakeCanvas } from './create-fake-canvas.ts';
+export { createFakeGPUDevice } from './create-fake-gpu-device.ts';
 export { createTestRenderDevice } from './create-test-render-device.ts';
 export {
     readVertexVectors,
