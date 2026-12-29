@@ -19,12 +19,30 @@ interface FakeTexture {
     destroy(): void;
 }
 
+interface FakeBytesWrite {
+    texture: FakeTexture;
+    mipLevel: number;
+    data: ArrayBufferView;
+    bytesPerRow: number | undefined;
+    size: number[];
+}
+
+interface FakeImageBitmapWrite {
+    texture: FakeTexture;
+    mipLevel: number;
+    imageBitmap: unknown;
+    flipped: boolean;
+    size: number[];
+}
+
 function createDescriptor(): GPUTextureDescriptor {
     return { size: [800, 600], format: 'depth32float', usage: 16 };
 }
 
 function createFakeDevice() {
     const textures: FakeTexture[] = [];
+    const bytesWrites: FakeBytesWrite[] = [];
+    const imageBitmapWrites: FakeImageBitmapWrite[] = [];
 
     function createTexture(descriptor: GPUTextureDescriptor) {
         const [width = 0, height = 1, depthOrArrayLayers = 1] = descriptor.size as number[];
@@ -59,16 +77,58 @@ function createFakeDevice() {
         return texture;
     }
 
-    const gpuDevice = { createTexture } as unknown as GPUDevice;
+    function writeTexture(
+        destination: GPUTexelCopyTextureInfo,
+        data: ArrayBufferView,
+        layout: GPUTexelCopyBufferLayout,
+        size: GPUExtent3DStrict,
+    ) {
+        bytesWrites.push({
+            texture: destination.texture as unknown as FakeTexture,
+            mipLevel: destination.mipLevel ?? 0,
+            data,
+            bytesPerRow: layout.bytesPerRow,
+            size: readSize(size),
+        });
+    }
 
-    return { gpuDevice, textures };
+    function copyExternalImageToTexture(
+        source: GPUCopyExternalImageSourceInfo,
+        destination: GPUCopyExternalImageDestInfo,
+        size: GPUExtent3DStrict,
+    ) {
+        imageBitmapWrites.push({
+            texture: destination.texture as unknown as FakeTexture,
+            mipLevel: destination.mipLevel ?? 0,
+            imageBitmap: source.source,
+            flipped: source.flipY ?? false,
+            size: readSize(size),
+        });
+    }
+
+    const gpuDevice = {
+        createTexture,
+        queue: { writeTexture, copyExternalImageToTexture },
+    } as unknown as GPUDevice;
+
+    return { gpuDevice, textures, bytesWrites, imageBitmapWrites };
+}
+
+function readSize(size: GPUExtent3DStrict) {
+    if (Symbol.iterator in size) {
+        return [...size];
+    }
+
+    return [size.width, size.height ?? 1];
 }
 
 function createSubject(descriptor = createDescriptor()) {
-    const { gpuDevice, textures } = createFakeDevice();
+    const { gpuDevice, textures, bytesWrites, imageBitmapWrites } = createFakeDevice();
 
     return {
         textures,
+        bytesWrites,
+        imageBitmapWrites,
         subject: RenderDeviceTexture.create(gpuDevice, descriptor),
     };
 }
@@ -123,6 +183,88 @@ describe('RenderDeviceTexture', () => {
             const { subject } = createSubject();
 
             assert.equal(subject.version, 0);
+        });
+    });
+
+    describe('createMipLevelView()', () => {
+        it('creates a view of exactly the given mip level', () => {
+            const { textures, subject } = createSubject({
+                size: [4, 4],
+                format: 'rgba8unorm',
+                usage: 22,
+                mipLevelCount: 3,
+            });
+
+            const view = subject.createMipLevelView(2);
+
+            assert.equal(view, textureAt(textures, 0).views[1]);
+            assert.deepEqual(textureAt(textures, 0).viewDescriptors[1], { baseMipLevel: 2, mipLevelCount: 1 });
+        });
+    });
+
+    describe('writeBytes()', () => {
+        it('writes the given data into the whole mip level 0', () => {
+            const { textures, bytesWrites, subject } = createSubject({
+                size: [3, 2],
+                format: 'rgba8unorm',
+                usage: 22,
+                mipLevelCount: 2,
+            });
+
+            const data = new Uint8Array(24);
+
+            subject.writeBytes(data);
+
+            assert.equal(bytesWrites.length, 1);
+            assert.equal(bytesWrites[0].texture, textureAt(textures, 0));
+            assert.equal(bytesWrites[0].mipLevel, 0);
+            assert.equal(bytesWrites[0].data, data);
+            assert.deepEqual(bytesWrites[0].size, [3, 2]);
+        });
+
+        it('reads rows without padding from texels of 4 bytes', () => {
+            const { bytesWrites, subject } = createSubject({ size: [3, 2], format: 'rgba8unorm', usage: 22 });
+
+            subject.writeBytes(new Uint8Array(24));
+
+            assert.equal(bytesWrites[0].bytesPerRow, 12);
+        });
+
+        it('reads rows without padding from texels of 1 byte', () => {
+            const { bytesWrites, subject } = createSubject({ size: [3, 2], format: 'r8unorm', usage: 22 });
+
+            subject.writeBytes(new Uint8Array(6));
+
+            assert.equal(bytesWrites[0].bytesPerRow, 3);
+        });
+    });
+
+    describe('writeImageBitmap()', () => {
+        it('writes the given image bitmap into the whole mip level 0', () => {
+            const { textures, imageBitmapWrites, subject } = createSubject({
+                size: [3, 2],
+                format: 'rgba8unorm',
+                usage: 22,
+                mipLevelCount: 2,
+            });
+
+            const imageBitmap = { width: 3, height: 2 } as ImageBitmap;
+
+            subject.writeImageBitmap(imageBitmap);
+
+            assert.equal(imageBitmapWrites.length, 1);
+            assert.equal(imageBitmapWrites[0].texture, textureAt(textures, 0));
+            assert.equal(imageBitmapWrites[0].mipLevel, 0);
+            assert.equal(imageBitmapWrites[0].imageBitmap, imageBitmap);
+            assert.deepEqual(imageBitmapWrites[0].size, [3, 2]);
+        });
+
+        it('keeps the top of the image in the first row', () => {
+            const { imageBitmapWrites, subject } = createSubject({ size: [3, 2], format: 'rgba8unorm', usage: 22 });
+
+            subject.writeImageBitmap({ width: 3, height: 2 } as ImageBitmap);
+
+            assert.equal(imageBitmapWrites[0].flipped, false);
         });
     });
 

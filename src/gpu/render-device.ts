@@ -275,6 +275,30 @@ class RenderDevice {
     // Textures ---------------------------------------------------------------
 
     /**
+     * Creates a mipmapped texture with the given width, height, and format.
+     *
+     * @param width - The width of the texture.
+     * @param height - The height of the texture.
+     * @param format - The format of the texture.
+     *
+     * @remarks The width and the height are in texels.
+     * @remarks The texture has all mip levels, down to a size of 1 by 1 texel.
+     * @remarks Every mip level contains zeros until the caller fills it.
+     * @remarks A render pass writes to the texture as a color attachment, and a shader reads from it through a
+     * texture binding.
+     */
+    createMipmappedTexture(width: number, height: number, format: GPUTextureFormat) {
+        const mipLevelCount = 1 + Math.floor(Math.log2(Math.max(width, height)));
+
+        return RenderDeviceTexture.create(this.#gpuDevice, {
+            size: [width, height],
+            format,
+            mipLevelCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+    }
+
+    /**
      * Creates a color target texture with the given width, height, and format.
      *
      * @param width - The width of the texture.
@@ -338,6 +362,15 @@ class RenderDevice {
             sampleCount,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TRANSIENT_ATTACHMENT,
         });
+    }
+
+    /**
+     * Creates a sampler with the given descriptor.
+     *
+     * @param descriptor - The description of the sampler.
+     */
+    createSampler(descriptor: GPUSamplerDescriptor) {
+        return this.#gpuDevice.createSampler(descriptor);
     }
 
     // Pipelines --------------------------------------------------------------

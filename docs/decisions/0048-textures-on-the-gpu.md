@@ -32,7 +32,7 @@ The decision builds on these ADRs:
 - The prepare phase uploads nothing for a texture without pixels. The material treats it as a missing texture.
 - New pixels of the same size go into the same GPU texture.
 - For pixels of another size, the prepare phase destroys the GPU texture and creates another one. A resize cannot perform this change, because it retains the number of mip levels (0022).
-- `RenderDevice` gains the method `createSampledTexture(width, height, format)`. The texture has all mip levels. A shader can read it, the queue can write to it, and a pass can render into it.
+- `RenderDevice` gains the method `createMipmappedTexture(width, height, format)`. The texture has all mip levels. A shader can read it, the queue can write to it, and a pass can render into it.
 - `RenderDeviceTexture` gains the methods `writeBytes` and `writeImageBitmap`, which write mip level 0. It also gains the method `createMipLevelView`, which returns a view of one mip level.
 
 ### Mip levels
