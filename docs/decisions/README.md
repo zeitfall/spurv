@@ -93,3 +93,7 @@ The index lists the number, the title, and the status of each ADR.
 | [0043](0043-standard-material.md)              | Standard material                     | Accepted           |
 | [0044](0044-predefined-shapes.md)              | Predefined shapes                     | Accepted           |
 | [0045](0045-msaa.md)                           | MSAA                                  | Accepted           |
+| [0046](0046-transforms.md)                     | Transforms                            | Proposed           |
+| [0047](0047-textures-and-samplers.md)          | Textures and samplers                 | Proposed           |
+| [0048](0048-textures-on-the-gpu.md)            | Textures on the GPU                   | Proposed           |
+| [0049](0049-standard-material-textures.md)     | Standard material textures            | Proposed           |
