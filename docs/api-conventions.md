@@ -11,6 +11,7 @@ In addition to the short forms that the code style permits ([code-style.md](code
 - matrix elements, written as `m` followed by the row and the column index, both counted from 0: `m00`, `m23`;
 - the acronyms `GPU`, `URL`, `JSON`, `WGSL`, `GLTF`, `PNG`, `RGB`, `RGBA`, `HDR`, `SRGB`, `PBR`, `BRDF`, `ACES`, `UV`, `NDC`, `LOD`, `IOR`, and `MSAA`;
 - the name of the tone mapper `AgX`, written `AGX` in an enum key;
+- the texture term `mip` within a compound identifier, such as `mipLevel`;
 - the short form `hex` for a hexadecimal number, either alone or within a compound identifier such as `setFromHex`;
 - the interpolation terms `lerp` (linear interpolation) and `slerp` (spherical linear interpolation), either alone or within a compound identifier such as `inverseLerp`.
 
@@ -35,7 +36,11 @@ The verbs `copy`, `write`, and `compute` name the kind of the target of a method
 - `write` transfers the components of a value that the receiver holds into an array or a typed array. A method that writes a value other than the receiver itself names that value: `writeWorldMatrixToArray(array, arrayOffset = 0)`.
 - `compute` derives a value on every call and stores it in a given instance. Such a method names that value, ends in `Into`, and takes its target as the first parameter: `camera.computeViewMatrixInto(matrix)`.
 
-Every `copy`, `write`, or `compute` method returns its target. `RenderDeviceBuffer.write(data, bufferOffset, dataOffset = 0)` is an exception to these rules ([0022](decisions/0022-render-device-resources.md)). The method writes the given data into the receiver and returns nothing.
+Every `copy`, `write`, or `compute` method returns its target. The methods of the following list are exceptions to these rules. Each of them writes the given data into the receiver and returns nothing.
+
+- `RenderDeviceBuffer.write(data, bufferOffset, dataOffset = 0)` ([0022](decisions/0022-render-device-resources.md))
+- `RenderDeviceTexture.writeBytes(data)` ([0048](decisions/0048-textures-on-the-gpu.md))
+- `RenderDeviceTexture.writeImageBitmap(imageBitmap)` ([0048](decisions/0048-textures-on-the-gpu.md))
 
 Every value type provides the methods of the following table, with the same names and the same semantics. The table shows the signatures of `Vector3`. Another value type takes its own components and names the parameter of `copy`, `equals`, and `notEquals` after its own kind ([code-style.md](code-style.md#classes-and-functions)).
 

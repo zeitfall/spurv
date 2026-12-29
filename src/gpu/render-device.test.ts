@@ -19,6 +19,13 @@ interface FakeCall {
 
 const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
 
+const MIP_LEVEL_COUNT_CASES = [
+    { width: 1, height: 1, mipLevelCount: 1 },
+    { width: 4, height: 4, mipLevelCount: 3 },
+    { width: 5, height: 3, mipLevelCount: 3 },
+    { width: 256, height: 1, mipLevelCount: 9 },
+];
+
 const TEXTURE_USAGE_WITHOUT_TRANSIENT_ATTACHMENT = Object.freeze({
     TEXTURE_BINDING: 4,
     RENDER_ATTACHMENT: 16,
@@ -97,6 +104,7 @@ function createFakeDevice(compilationMessages: object[] = []) {
         addEventListener: eventTarget.addEventListener.bind(eventTarget),
         createBuffer,
         createTexture,
+        createSampler: record('createSampler'),
         createBindGroupLayout: record('createBindGroupLayout'),
         createBindGroup: record('createBindGroup'),
         createPipelineLayout: record('createPipelineLayout'),
@@ -131,7 +139,7 @@ describe('RenderDevice', () => {
     before(() => {
         Object.assign(globalThis, {
             GPUBufferUsage: { COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 },
-            GPUTextureUsage: { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16, TRANSIENT_ATTACHMENT: 32 },
+            GPUTextureUsage: { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16, TRANSIENT_ATTACHMENT: 32 },
         });
     });
 
@@ -593,6 +601,30 @@ describe('RenderDevice', () => {
         });
     });
 
+    describe('createMipmappedTexture()', () => {
+        it('creates a writable render attachment of the given size and format that a shader can read', () => {
+            const { device, calls } = createFakeDevice();
+
+            const result = device.createMipmappedTexture(4, 4, 'rgba8unorm-srgb');
+            const call = findCall(calls, 'createTexture');
+
+            assert.equal(result.raw, call.result);
+            assert.deepEqual(call.argument, { size: [4, 4], format: 'rgba8unorm-srgb', mipLevelCount: 3, usage: 22 });
+        });
+
+        for (const { width, height, mipLevelCount } of MIP_LEVEL_COUNT_CASES) {
+            it(`creates all mip levels of a texture of ${width} by ${height} texels`, () => {
+                const { device, calls } = createFakeDevice();
+
+                device.createMipmappedTexture(width, height, 'rgba8unorm');
+
+                const descriptor = findCall(calls, 'createTexture').argument as GPUTextureDescriptor;
+
+                assert.equal(descriptor.mipLevelCount, mipLevelCount);
+            });
+        }
+    });
+
     describe('createColorTargetTexture()', () => {
         it('creates a render attachment of the given size and format that a shader can read', () => {
             const { device, calls } = createFakeDevice();
@@ -660,6 +692,19 @@ describe('RenderDevice', () => {
             const call = findCall(calls, 'createTexture');
 
             assert.deepEqual(call.argument, { size: [800, 600], format: 'depth32float', sampleCount: 1, usage: 16 });
+        });
+    });
+
+    describe('createSampler()', () => {
+        it('forwards the descriptor and returns the result', () => {
+            const { device, calls } = createFakeDevice();
+            const descriptor: GPUSamplerDescriptor = { magFilter: 'linear' };
+
+            const result = device.createSampler(descriptor);
+            const call = findCall(calls, 'createSampler');
+
+            assert.equal(call.argument, descriptor);
+            assert.equal(result, call.result);
         });
     });
 

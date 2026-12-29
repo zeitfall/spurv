@@ -62,6 +62,55 @@ class RenderDeviceTexture {
     }
 
     /**
+     * Creates a view of the given mip level of this render device texture.
+     *
+     * @param mipLevel - The index of the mip level.
+     *
+     * @remarks The index of the largest mip level is 0.
+     * @remarks A resize invalidates the view, and `version` reveals such a resize.
+     */
+    createMipLevelView(mipLevel: number) {
+        return this.#gpuTexture.createView({ baseMipLevel: mipLevel, mipLevelCount: 1 });
+    }
+
+    /**
+     * Writes the given data into mip level 0 of this render device texture.
+     *
+     * @param data - The data to write.
+     *
+     * @remarks The other mip levels are left unchanged.
+     */
+    writeBytes(data: ArrayBufferView) {
+        const bytesPerRow = data.byteLength / this.#gpuTexture.height;
+
+        this.#gpuDevice.queue.writeTexture(
+            { texture: this.#gpuTexture, mipLevel: 0 },
+            data,
+            { bytesPerRow },
+            [this.#gpuTexture.width, this.#gpuTexture.height],
+        );
+    }
+
+    /**
+     * Writes the pixels of the given image bitmap into mip level 0 of this render device texture.
+     *
+     * @param imageBitmap - The image bitmap to write.
+     *
+     * @throws OperationError if the image bitmap is smaller than this texture.
+     * @throws SecurityError if the browser does not permit the page to read the pixels of the image bitmap.
+     *
+     * @remarks The image bitmap has the size of this texture.
+     * @remarks The other mip levels are left unchanged.
+     */
+    writeImageBitmap(imageBitmap: ImageBitmap) {
+        this.#gpuDevice.queue.copyExternalImageToTexture(
+            { source: imageBitmap },
+            { texture: this.#gpuTexture, mipLevel: 0 },
+            [this.#gpuTexture.width, this.#gpuTexture.height],
+        );
+    }
+
+    /**
      * Sets this render device texture to the given width and height.
      *
      * @param width - The new width.
