@@ -33,7 +33,7 @@ The decision builds on these ADRs:
 
 - A `Texture` holds pixels in the memory of the CPU. It holds no GPU object and no setting of a sampler.
 - The method `setFromImageBitmap(imageBitmap)` replaces the pixels with those of an `ImageBitmap`.
-- The method `setFromBytes(bytes, width, height)` replaces the pixels with the given bytes. Each pixel has four bytes, in the order red, green, blue, and alpha. The first row is the top of the image.
+- The method `setFromBytes(data, width, height)` replaces the pixels with the given bytes. Each pixel has four bytes, in the order red, green, blue, and alpha. The first row is the top of the image.
 - Both methods accept pixels of any size. Both return the texture and increase its `version` by one.
 - The texture copies the bytes, as a `VertexAttribute` copies its array.
 - The texture does not copy an `ImageBitmap`, because JavaScript cannot change its pixels. The documentation states that a consumer does not close an `ImageBitmap` that a texture holds.

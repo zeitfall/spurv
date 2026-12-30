@@ -16,6 +16,7 @@ This document describes the current structure of the library and changes as the 
 | 2     | `controllers` | Controllers that move scene nodes                           | Created |
 | 2     | `geometry`    | Geometries, vertex attributes, and predefined shapes        | Created |
 | 2     | `lights`      | Lights and light sources                                    | Created |
+| 2     | `textures`    | Textures and samplers                                       | Created |
 | 3     | `shaders`     | Shader descriptors and the code that material shaders share | Created |
 | 4     | `materials`   | Descriptions of surfaces                                    | Created |
 | 5     | `meshes`      | Renderable components                                       | Created |

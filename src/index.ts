@@ -95,6 +95,14 @@ export {
     SpotLightHousing,
 } from './lights/index.ts';
 
+export {
+    Texture,
+    TextureSampler,
+    TextureAddressMode,
+    TextureColorSpace,
+    TextureFilterMode,
+} from './textures/index.ts';
+
 export type { ShaderDescriptor } from './shaders/index.ts';
 
 export {

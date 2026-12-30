@@ -8,10 +8,12 @@ In addition to the short forms that the code style permits ([code-style.md](code
 
 - the vector components `x`, `y`, `z`, and `w`;
 - the color components `r`, `g`, and `b`;
+- the texture coordinates `u` and `v`, as in `addressModeU`;
 - matrix elements, written as `m` followed by the row and the column index, both counted from 0: `m00`, `m23`;
 - the acronyms `GPU`, `URL`, `JSON`, `WGSL`, `GLTF`, `PNG`, `RGB`, `RGBA`, `HDR`, `SRGB`, `PBR`, `BRDF`, `ACES`, `UV`, `NDC`, `LOD`, `IOR`, and `MSAA`;
 - the name of the tone mapper `AgX`, written `AGX` in an enum key;
 - the texture term `mip` within a compound identifier, such as `mipLevel`;
+- the filter terms `mag` (magnification) and `min` (minification) within a compound identifier, such as `magFilter` and `minFilter`;
 - the short form `hex` for a hexadecimal number, either alone or within a compound identifier such as `setFromHex`;
 - the interpolation terms `lerp` (linear interpolation) and `slerp` (spherical linear interpolation), either alone or within a compound identifier such as `inverseLerp`.
 
