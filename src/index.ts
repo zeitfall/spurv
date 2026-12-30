@@ -2,8 +2,11 @@ export {
     Vector2,
     Vector3,
     Quaternion,
+    Matrix3,
     Matrix4,
     Color,
+    Transform2D,
+    Transform3D,
     degreesToRadians,
     radiansToDegrees,
     clamp,
@@ -16,7 +19,6 @@ export {
     Scene,
     SceneNode,
     SceneComponent,
-    Transform,
 } from './scene/index.ts';
 
 export {

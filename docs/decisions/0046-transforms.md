@@ -45,12 +45,14 @@ The decision builds on these ADRs:
 
 - The module `math` provides the class `Matrix3`, a math value type of 0005 with nine elements.
 - `Matrix3` provides the standard methods of [api-conventions.md](../api-conventions.md#methods). It also provides `determinant`, `identity`, `multiply`, `premultiply`, `transpose`, and `invert` with the semantics of `Matrix4`.
+- The method `setFromAngle(angle)` sets the matrix to a rotation in two dimensions by an angle in radians.
 - The method `compose(position, rotation, scale)` sets the matrix to a transformation in two dimensions. It accepts two instances of `Vector2` and an angle in radians.
-- The documentation of `compose` states that the method produces no rotation in three dimensions, although a matrix of this size can also hold one.
+- The documentation of `setFromAngle` and of `compose` states that the method produces no rotation in three dimensions, although a matrix of this size can also hold one.
 
 ### Rejected alternatives
 
 - The names `Transform` and `Transform2D`: only one of the two names would state its dimension. The library has no consumers yet, so a new name costs little.
+- The names `Transform2` and `Transform3`, after the pattern of `Vector2` and `Vector3`: the digit would state a dimension, whereas the digit of `Vector2` or `Matrix3` states the size of a value ([api-conventions.md](../api-conventions.md#vocabulary)). A `Transform2` would therefore hold a `Matrix3`. The names would also suggest a math value type, although a transform has neither `clone` nor `equals`.
 - Names with the word "affine", as `Affine2` of glam: an affine transformation can contain a shear. A position, a rotation, and a scale cannot express a shear.
 - `Transform3D` in `scene` and `Transform2D` in `materials`, each beside its only owner: two classes with the same members would lie in two modules, so they could diverge. A module below `materials` also could not use `Transform2D`.
 - Both classes in `scene`: `materials` would import `scene` for a class that no node uses.
@@ -71,4 +73,4 @@ The decision builds on these ADRs:
 - Only `Transform2D` and its users require `Matrix3`. The class exists for the symmetry of the two transforms.
 - Milestone 7 uses only the scale of `Transform2D`. The position and the rotation precede their first use, so that the API does not change when a consumer requires them.
 - KHR_texture_transform contradicts itself on the direction of its angle. Its formula agrees with `Transform2D`, whereas its example requires the opposite sign. A loader that reads the extension decides the sign.
-- The terms `2D` and `3D` join the vocabulary of [api-conventions.md](../api-conventions.md#vocabulary). KHR_texture_transform joins [references.md](../references.md).
+- The terms `1D`, `2D`, and `3D` join the vocabulary of [api-conventions.md](../api-conventions.md#vocabulary). KHR_texture_transform joins [references.md](../references.md).

@@ -8,9 +8,9 @@ This document describes the current structure of the library and changes as the 
 
 | Layer | Module        | Responsibility                                              | Status  |
 | ----- | ------------- | ----------------------------------------------------------- | ------- |
-| 0     | `math`        | Vectors, quaternions, matrices, and colors                  | Created |
+| 0     | `math`        | Vectors, quaternions, matrices, colors, and transforms      | Created |
 | 0     | `gpu`         | The WebGPU device and the GPU resources                     | Created |
-| 1     | `scene`       | The scene hierarchy and the transforms                      | Created |
+| 1     | `scene`       | The scene hierarchy                                         | Created |
 | 1     | `input`       | Keyboard and mouse input                                    | Created |
 | 2     | `cameras`     | Cameras, projections, and exposure                          | Created |
 | 2     | `controllers` | Controllers that move scene nodes                           | Created |

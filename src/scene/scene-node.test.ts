@@ -448,6 +448,21 @@ describe('SceneNode', () => {
             assertArrayClose(readWorldMatrix(grandchild), createTranslation(1, 2, 3).writeToArray([]));
         });
 
+        it('updates a grandchild when only the transform of its grandparent changed', () => {
+            const grandparent = new SceneNode();
+            const parent = new SceneNode();
+            const child = new SceneNode();
+
+            grandparent.addChild(parent);
+            parent.addChild(child);
+            getSceneNodeDriver(grandparent).update(0);
+            grandparent.transform.position.set(5, 0, 0);
+            getSceneNodeDriver(grandparent).update(0);
+
+            assertArrayClose(readWorldMatrix(parent), createTranslation(5, 0, 0).writeToArray([]));
+            assertArrayClose(readWorldMatrix(child), createTranslation(5, 0, 0).writeToArray([]));
+        });
+
         it('updates the ancestors before the node', () => {
             const grandparent = new SceneNode();
             const parent = new SceneNode();
