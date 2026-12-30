@@ -12,10 +12,13 @@ In addition to the short forms that the code style permits ([code-style.md](code
 - matrix elements, written as `m` followed by the row and the column index, both counted from 0: `m00`, `m23`;
 - the acronyms `GPU`, `URL`, `JSON`, `WGSL`, `GLTF`, `PNG`, `RGB`, `RGBA`, `HDR`, `SRGB`, `PBR`, `BRDF`, `ACES`, `UV`, `NDC`, `LOD`, `IOR`, and `MSAA`;
 - the name of the tone mapper `AgX`, written `AGX` in an enum key;
+- the dimension terms `1D`, `2D`, and `3D` within a compound identifier, such as `InputAxis2DSource`;
 - the texture term `mip` within a compound identifier, such as `mipLevel`;
 - the filter terms `mag` (magnification) and `min` (minification) within a compound identifier, such as `magFilter` and `minFilter`;
 - the short form `hex` for a hexadecimal number, either alone or within a compound identifier such as `setFromHex`;
 - the interpolation terms `lerp` (linear interpolation) and `slerp` (spherical linear interpolation), either alone or within a compound identifier such as `inverseLerp`.
+
+In the name of a type, a digit without the letter `D` states the size of a vector or a matrix. The size of a vector is the number of its components, as in `Vector2`. The size of a matrix is the number of its rows, as in `Matrix4`. The term `1D`, `2D`, or `3D` states the dimension of the space in which a type operates, as in `Transform3D`.
 
 The mathematical module of the library is `math`. Only the code of this module and shader code name local variables after the notation of a formula ([code-style.md](code-style.md#naming)).
 

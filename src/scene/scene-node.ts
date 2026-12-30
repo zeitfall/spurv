@@ -1,6 +1,5 @@
-import { Matrix4 } from '../math/index.ts';
+import { Matrix4, Transform3D } from '../math/index.ts';
 
-import { Transform } from './transform.ts';
 import { setSceneComponentNode, deleteSceneComponentNode } from './scene-component-nodes.ts';
 import { setSceneNodeDriver } from './scene-node-drivers.ts';
 import { hasSceneRoot } from './scene-roots.ts';
@@ -16,11 +15,11 @@ class SceneNode {
 
     #components: Map<Function, SceneComponent>;
 
-    #transform: Transform;
+    #transform: Transform3D;
     #worldMatrix: Matrix4;
     #worldMatrixVersion: number;
 
-    #snapshotLocalMatrixVersion: number;
+    #snapshotTransformMatrixVersion: number;
     #snapshotParentWorldMatrixVersion: number;
 
     /**
@@ -32,11 +31,11 @@ class SceneNode {
 
         this.#components = new Map();
 
-        this.#transform = new Transform();
+        this.#transform = new Transform3D();
         this.#worldMatrix = new Matrix4();
         this.#worldMatrixVersion = 0;
 
-        this.#snapshotLocalMatrixVersion = -1;
+        this.#snapshotTransformMatrixVersion = -1;
         this.#snapshotParentWorldMatrixVersion = -1;
 
         setSceneNodeDriver(this, {
@@ -53,6 +52,8 @@ class SceneNode {
 
     /**
      * The position, rotation, and scale of this node relative to its parent.
+     *
+     * @remarks Changes take effect at the next update of the world matrix.
      */
     get transform() {
         return this.#transform;
@@ -289,7 +290,7 @@ class SceneNode {
     }
 
     #updateWorldMatrixFromParent() {
-        this.#transform.updateLocalMatrix();
+        this.#transform.updateMatrix();
 
         let parentWorldMatrixVersion = 0;
 
@@ -297,19 +298,20 @@ class SceneNode {
             parentWorldMatrixVersion = this.#parent.#worldMatrixVersion;
         }
 
-        const localMatrixHasChanged = this.#transform.localMatrixVersion !== this.#snapshotLocalMatrixVersion;
+        const transformMatrixHasChanged = this.#transform.matrixVersion !== this.#snapshotTransformMatrixVersion;
         const parentWorldMatrixHasChanged = parentWorldMatrixVersion !== this.#snapshotParentWorldMatrixVersion;
 
-        if (localMatrixHasChanged || parentWorldMatrixHasChanged) {
-            this.#transform.copyLocalMatrixTo(this.#worldMatrix);
-            this.#worldMatrixVersion++;
-
-            this.#snapshotLocalMatrixVersion = this.#transform.localMatrixVersion;
-            this.#snapshotParentWorldMatrixVersion = parentWorldMatrixVersion;
+        if (transformMatrixHasChanged || parentWorldMatrixHasChanged) {
+            this.#transform.copyMatrixTo(this.#worldMatrix);
 
             if (this.#parent !== null) {
                 this.#worldMatrix.premultiply(this.#parent.#worldMatrix);
             }
+
+            this.#worldMatrixVersion++;
+
+            this.#snapshotTransformMatrixVersion = this.#transform.matrixVersion;
+            this.#snapshotParentWorldMatrixVersion = parentWorldMatrixVersion;
         }
     }
 }
