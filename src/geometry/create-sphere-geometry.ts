@@ -19,9 +19,9 @@ const MAX_UINT16_VERTEX_COUNT = 65536;
  * an integer of at least 3, or if the given latitude segment count is not an integer of at least 2.
  *
  * @remarks The radius is in meters.
- * @remarks The center of the sphere is the origin, and its poles lie on the Y axis.
- * @remarks The front faces of the sphere point outward.
- * @remarks The geometry holds positions, normals, and indices.
+ * @remarks The center of the sphere is the origin, from which the front faces point away.
+ * @remarks The geometry holds positions, normals, texture coordinates, and indices.
+ * @remarks An image wraps once around the Y axis, with its top edge at the pole +Y and its center at +Z.
  */
 function createSphereGeometry(radius: number, longitudeSegmentCount: number, latitudeSegmentCount: number) {
     if (Number.isFinite(radius) === false || radius <= 0) {
@@ -41,6 +41,7 @@ function createSphereGeometry(radius: number, longitudeSegmentCount: number, lat
 
     const positions: number[] = [];
     const normals: number[] = [];
+    const uvs: number[] = [];
     const indices: number[] = [];
 
     for (let latitudeIndex = 0; latitudeIndex <= latitudeSegmentCount; latitudeIndex++) {
@@ -48,47 +49,63 @@ function createSphereGeometry(radius: number, longitudeSegmentCount: number, lat
         const sinPolarAngle = Math.sin(polarAngle);
         const cosPolarAngle = Math.cos(polarAngle);
 
-        for (let longitudeIndex = 0; longitudeIndex < longitudeSegmentCount; longitudeIndex++) {
-            const azimuth = longitudeSegmentAngle * longitudeIndex;
+        for (let longitudeIndex = 0; longitudeIndex <= longitudeSegmentCount; longitudeIndex++) {
+            const azimuthAngle = longitudeSegmentAngle * longitudeIndex - Math.PI;
+            const sinAzimuthAngle = Math.sin(azimuthAngle);
+            const cosAzimuthAngle = Math.cos(azimuthAngle);
 
-            const normalX = sinPolarAngle * Math.sin(azimuth);
+            const normalX = sinPolarAngle * sinAzimuthAngle;
             const normalY = cosPolarAngle;
-            const normalZ = sinPolarAngle * Math.cos(azimuth);
+            const normalZ = sinPolarAngle * cosAzimuthAngle;
 
             positions.push(radius * normalX, radius * normalY, radius * normalZ);
             normals.push(normalX, normalY, normalZ);
+
+            let u: number;
+            const v = latitudeIndex / latitudeSegmentCount;
+
+            if (latitudeIndex === 0) {
+                u = Math.min(1, (longitudeIndex + 0.5) / longitudeSegmentCount);
+            }
+            else if (latitudeIndex === latitudeSegmentCount) {
+                u = Math.max(0, (longitudeIndex - 0.5) / longitudeSegmentCount);
+            }
+            else {
+                u = longitudeIndex / longitudeSegmentCount;
+            }
+
+            uvs.push(u, v);
         }
     }
 
     for (let latitudeIndex = 0; latitudeIndex < latitudeSegmentCount; latitudeIndex++) {
-        const upperLatitudeStart = longitudeSegmentCount * latitudeIndex;
+        const upperLatitudeStartVertexIndex = (longitudeSegmentCount + 1) * latitudeIndex;
         const upperLatitudeIsPole = latitudeIndex === 0;
 
-        const lowerLatitudeStart = upperLatitudeStart + longitudeSegmentCount;
+        const lowerLatitudeStartVertexIndex = upperLatitudeStartVertexIndex + longitudeSegmentCount + 1;
         const lowerLatitudeIsPole = latitudeIndex === latitudeSegmentCount - 1;
 
         for (let longitudeIndex = 0; longitudeIndex < longitudeSegmentCount; longitudeIndex++) {
-            const nextLongitudeIndex = (longitudeIndex + 1) % longitudeSegmentCount;
+            const upperLeftVertexIndex = upperLatitudeStartVertexIndex + longitudeIndex;
+            const upperRightVertexIndex = upperLeftVertexIndex + 1;
 
-            const upperLeftIndex = upperLatitudeStart + longitudeIndex;
-            const upperRightIndex = upperLatitudeStart + nextLongitudeIndex;
-
-            const lowerLeftIndex = lowerLatitudeStart + longitudeIndex;
-            const lowerRightIndex = lowerLatitudeStart + nextLongitudeIndex;
+            const lowerLeftVertexIndex = lowerLatitudeStartVertexIndex + longitudeIndex;
+            const lowerRightVertexIndex = lowerLeftVertexIndex + 1;
 
             if (lowerLatitudeIsPole === false) {
-                indices.push(upperLeftIndex, lowerLeftIndex, lowerRightIndex);
+                indices.push(upperLeftVertexIndex, lowerLeftVertexIndex, lowerRightVertexIndex);
             }
 
             if (upperLatitudeIsPole === false) {
-                indices.push(upperLeftIndex, lowerRightIndex, upperRightIndex);
+                indices.push(upperLeftVertexIndex, lowerRightVertexIndex, upperRightVertexIndex);
             }
         }
     }
 
     const geometry = new Geometry()
         .setAttribute(VertexAttributeName.POSITION, new VertexAttribute(positions, VertexFormat.FLOAT32X3))
-        .setAttribute(VertexAttributeName.NORMAL, new VertexAttribute(normals, VertexFormat.FLOAT32X3));
+        .setAttribute(VertexAttributeName.NORMAL, new VertexAttribute(normals, VertexFormat.FLOAT32X3))
+        .setAttribute(VertexAttributeName.UV, new VertexAttribute(uvs, VertexFormat.FLOAT32X2));
 
     if (geometry.vertexCount <= MAX_UINT16_VERTEX_COUNT) {
         geometry.setIndices(new Uint16Array(indices));

@@ -36,6 +36,13 @@ describe('readVertexVectors()', () => {
         assert.deepEqual(flatten(vectors), [0, 0, 0, 2, 0, 0, 2, 3, 0, 0, 3, 0]);
     });
 
+    it('reads a component that the attribute lacks as zero', () => {
+        const geometry = new Geometry()
+            .setAttribute(VertexAttributeName.UV, new VertexAttribute([1, 2, 3, 4], VertexFormat.FLOAT32X2));
+
+        assert.deepEqual(flatten(readVertexVectors(geometry, VertexAttributeName.UV)), [1, 2, 0, 3, 4, 0]);
+    });
+
     it('throws for a geometry without the attribute', () => {
         assert.throws(() => readVertexVectors(createQuadGeometry(), VertexAttributeName.NORMAL), {
             name: 'Error',

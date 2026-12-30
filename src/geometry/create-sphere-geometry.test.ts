@@ -55,10 +55,10 @@ describe('createSphereGeometry()', () => {
         const heights = positions.map(({ y }) => y);
 
         assertArrayClose(heights, [
-            1, 1, 1, 1, 1,
-            0.5, 0.5, 0.5, 0.5, 0.5,
-            -0.5, -0.5, -0.5, -0.5, -0.5,
-            -1, -1, -1, -1, -1,
+            1, 1, 1, 1, 1, 1,
+            0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+            -0.5, -0.5, -0.5, -0.5, -0.5, -0.5,
+            -1, -1, -1, -1, -1, -1,
         ], FLOAT32_TOLERANCE);
     });
 
@@ -81,15 +81,90 @@ describe('createSphereGeometry()', () => {
         assert.equal(createSphereGeometry(1, 3, 2).indexCount, 18);
     });
 
+    it('begins and ends each row between the poles at -Z', () => {
+        const positions = readVertexVectors(createSphereGeometry(1, 4, 2), VertexAttributeName.POSITION);
+
+        for (const { x, y, z } of [positions[5], positions[9]]) {
+            assertArrayClose([x, y, z], [0, 0, -1], FLOAT32_TOLERANCE);
+        }
+    });
+
+    it('shows the image once around the Y axis with its center toward +Z', () => {
+        const geometry = createSphereGeometry(1, 4, 2);
+        const positions = readVertexVectors(geometry, VertexAttributeName.POSITION);
+        const textureCoordinates = readVertexVectors(geometry, VertexAttributeName.UV);
+
+        const equatorVertices = positions.slice(5, 10).map(({ x, z }, index) => {
+            const { x: u, y: v } = textureCoordinates[5 + index];
+
+            return [x, z, u, v];
+        });
+
+        assertArrayClose(equatorVertices.flat(), [
+            0, -1, 0, 0.5,
+            -1, 0, 0.25, 0.5,
+            0, 1, 0.5, 0.5,
+            1, 0, 0.75, 0.5,
+            0, -1, 1, 0.5,
+        ], FLOAT32_TOLERANCE);
+    });
+
+    it('places the top edge of the image at the pole +Y and the bottom edge at the pole -Y', () => {
+        const geometry = createSphereGeometry(1, 5, 3);
+        const textureCoordinates = readVertexVectors(geometry, VertexAttributeName.UV);
+
+        for (const [index, { y }] of readVertexVectors(geometry, VertexAttributeName.POSITION).entries()) {
+            if (Math.abs(y) === 1) {
+                assert.equal(textureCoordinates[index].y, y === 1 ? 0 : 1);
+            }
+        }
+    });
+
+    it('gives the vertex of each triangle at a pole the U coordinate of the center of the triangle', () => {
+        const geometry = createSphereGeometry(1, 5, 3);
+        const textureCoordinateTriangles = readTriangles(geometry, VertexAttributeName.UV);
+
+        let poleTriangleCount = 0;
+
+        for (const [index, triangle] of readTriangles(geometry, VertexAttributeName.POSITION).entries()) {
+            const poleVertexIndex = triangle.findIndex(({ y }) => Math.abs(y) === 1);
+
+            if (poleVertexIndex === -1) {
+                continue;
+            }
+
+            const [poleVertex] = textureCoordinateTriangles[index].splice(poleVertexIndex, 1);
+            const [vertexA, vertexB] = textureCoordinateTriangles[index];
+
+            assertClose(poleVertex.x, (vertexA.x + vertexB.x) / 2, FLOAT32_TOLERANCE);
+            poleTriangleCount++;
+        }
+
+        assert.equal(poleTriangleCount, 10);
+    });
+
+    it('gives the vertex of a pole that belongs to no triangle the U coordinate 1 at +Y and 0 at -Y', () => {
+        const textureCoordinates = readVertexVectors(createSphereGeometry(1, 4, 2), VertexAttributeName.UV);
+
+        assert.equal(textureCoordinates[4].x, 1);
+        assert.equal(textureCoordinates[10].x, 0);
+    });
+
+    it('never mirrors an image on the front face of a triangle', () => {
+        for (const triangle of readTriangles(createSphereGeometry(2, 32, 16), VertexAttributeName.UV)) {
+            assert.ok(computeFaceNormal(triangle).z < 0);
+        }
+    });
+
     it('stores the indices of at most 65536 vertices in 16 bits', () => {
-        const geometry = createSphereGeometry(1, 256, 255);
+        const geometry = createSphereGeometry(1, 255, 255);
 
         assert.equal(geometry.vertexCount, 65536);
         assert.ok(getGeometryIndexArray(geometry) instanceof Uint16Array);
     });
 
     it('stores the indices of more than 65536 vertices in 32 bits', () => {
-        const geometry = createSphereGeometry(1, 256, 256);
+        const geometry = createSphereGeometry(1, 256, 255);
 
         assert.equal(geometry.vertexCount, 65792);
         assert.ok(getGeometryIndexArray(geometry) instanceof Uint32Array);
