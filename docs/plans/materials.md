@@ -1,6 +1,6 @@
 # materials
 
-Goal: the textures, the emission, and the transform of the texture coordinates of `StandardMaterial`, for milestone 7 ([architecture.md](../architecture.md#milestones)), as [0049](../decisions/0049-standard-material-textures.md) decides.
+Goal: the textures, the emission, and the normal map of `StandardMaterial`, for milestone 7 ([architecture.md](../architecture.md#milestones)), as [0049](../decisions/0049-standard-material-textures.md) and the ADR on normal maps decide.
 
 ## Base color texture
 
@@ -39,6 +39,19 @@ Goal: the textures, the emission, and the transform of the texture coordinates o
 - [ ] `setEmissionTexture` assigns a texture, and the textured shader multiplies the emission by the texture.
 - [ ] `setEmissionTextureSampler` assigns the sampler of the texture.
 
+## Normal maps
+
+- [ ] The ADR on normal maps answers the open questions of this plan and adds the items of this part. The work on this part begins once the other parts of this plan are complete.
+
 ## Out of scope
 
-Normal maps, the alpha of the base color, the strength of the occlusion, a transform for each texture, and a second set of texture coordinates.
+The alpha of the base color, the strength of the occlusion, a transform for each texture, and a second set of texture coordinates.
+
+## Open questions
+
+- How do the tangents follow a rotation or a mirroring of `uvTransform`? The transform rotates the image, but the tangents of the vertices keep their direction.
+- How does the sign of the bitangent follow a world matrix that mirrors the node?
+- Does the material also accept a normal map whose green channel points down? In glTF, the channel points up.
+- Does the material have a factor for the strength of its normal map, as glTF does?
+- Does the shader correct the averaged normals of the higher mip levels, which make a distant surface too smooth?
+- Which texture replaces a missing normal map in the third shader? White describes a strongly tilted normal.

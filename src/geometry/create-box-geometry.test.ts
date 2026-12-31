@@ -14,6 +14,15 @@ import {
 
 const INVALID_DIMENSIONS = Object.freeze([0, -1, Infinity, -Infinity, NaN]);
 
+const IMAGE_CORNERS = Object.freeze([
+    { normal: [1, 0, 0], upperLeft: [1, 2, 3], upperRight: [1, 2, -3], lowerLeft: [1, -2, 3] },
+    { normal: [-1, 0, 0], upperLeft: [-1, 2, -3], upperRight: [-1, 2, 3], lowerLeft: [-1, -2, -3] },
+    { normal: [0, 1, 0], upperLeft: [-1, 2, -3], upperRight: [1, 2, -3], lowerLeft: [-1, 2, 3] },
+    { normal: [0, -1, 0], upperLeft: [-1, -2, 3], upperRight: [1, -2, 3], lowerLeft: [-1, -2, -3] },
+    { normal: [0, 0, 1], upperLeft: [-1, 2, 3], upperRight: [1, 2, 3], lowerLeft: [-1, -2, 3] },
+    { normal: [0, 0, -1], upperLeft: [1, 2, -3], upperRight: [-1, 2, -3], lowerLeft: [1, -2, -3] },
+]);
+
 describe('createBoxGeometry()', () => {
     it('places three vertices at each corner of a box around the origin', () => {
         const positions = readVertexVectors(createBoxGeometry(2, 4, 6), VertexAttributeName.POSITION);
@@ -67,6 +76,36 @@ describe('createBoxGeometry()', () => {
         }
 
         assertClose(volume, 48);
+    });
+
+    it('shows the whole image on each face with its top toward +Y, -Z on the face +Y, or +Z on the face -Y', () => {
+        const geometry = createBoxGeometry(2, 4, 6);
+        const normals = readVertexVectors(geometry, VertexAttributeName.NORMAL);
+        const textureCoordinates = readVertexVectors(geometry, VertexAttributeName.UV);
+
+        const cornerPositions = new Map<string, number[]>();
+
+        for (const [index, { x, y, z }] of readVertexVectors(geometry, VertexAttributeName.POSITION).entries()) {
+            const normal = normals[index];
+            const { x: u, y: v } = textureCoordinates[index];
+
+            cornerPositions.set(`${[normal.x, normal.y, normal.z]}:${[u, v]}`, [x, y, z]);
+        }
+
+        assert.equal(cornerPositions.size, 24);
+
+        for (const { normal, upperLeft, upperRight, lowerLeft } of IMAGE_CORNERS) {
+            assert.deepEqual(cornerPositions.get(`${normal}:0,0`), upperLeft);
+            assert.deepEqual(cornerPositions.get(`${normal}:1,0`), upperRight);
+            assert.deepEqual(cornerPositions.get(`${normal}:0,1`), lowerLeft);
+            assert.ok(cornerPositions.has(`${normal}:1,1`));
+        }
+    });
+
+    it('never mirrors an image on the front face of a triangle', () => {
+        for (const triangle of readTriangles(createBoxGeometry(2, 4, 6), VertexAttributeName.UV)) {
+            assert.ok(computeFaceNormal(triangle).z < 0);
+        }
     });
 
     it('throws for a width that is not positive and finite', () => {

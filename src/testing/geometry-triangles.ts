@@ -8,9 +8,11 @@ type Triangle = [Vector3, Vector3, Vector3];
  * Creates one vector for each vertex of the given geometry from the attribute with the given name.
  *
  * @param geometry - The geometry to read.
- * @param attributeName - The name of an attribute of three components.
+ * @param attributeName - The name of an attribute of at most three components.
  *
  * @throws Error if the geometry holds no attribute under the given name.
+ *
+ * @remarks A component that the attribute lacks is zero.
  */
 function readVertexVectors(geometry: Geometry, attributeName: VertexAttributeName) {
     const attribute = geometry.getAttribute(attributeName);
@@ -32,9 +34,11 @@ function readVertexVectors(geometry: Geometry, attributeName: VertexAttributeNam
  * Creates one triple of vectors for each triangle of the given geometry from the attribute with the given name.
  *
  * @param geometry - The geometry to read, which has indices.
- * @param attributeName - The name of an attribute of three components.
+ * @param attributeName - The name of an attribute of at most three components.
  *
  * @throws Error if the geometry holds no attribute under the given name.
+ *
+ * @remarks A component that the attribute lacks is zero.
  */
 function readTriangles(geometry: Geometry, attributeName: VertexAttributeName) {
     const vectors = readVertexVectors(geometry, attributeName);
