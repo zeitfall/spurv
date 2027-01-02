@@ -1,5 +1,7 @@
 import type { RenderDevice, RenderDeviceTexture } from '../gpu/index.ts';
 
+import type { RenderFramePacket } from './types.ts';
+
 const COLOR_TEXTURE_FORMAT = 'rgba16float';
 
 class RendererPreparePhaseRenderTargetResources {
@@ -75,8 +77,8 @@ class RendererPreparePhaseRenderTargetResources {
         return this.#depthTexture.view;
     }
 
-    update(width: number, height: number, msaaSampleCount: number) {
-        this.#msaaSampleCount = msaaSampleCount;
+    update(framePacket: RenderFramePacket, width: number, height: number) {
+        this.#msaaSampleCount = framePacket.msaaSampleCount;
 
         this.#updateMSAATexture(width, height);
         this.#updateHDRTextureResources(width, height);

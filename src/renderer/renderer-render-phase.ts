@@ -104,7 +104,7 @@ class RendererRenderPhase {
 
         renderPass.setBindGroup(ShaderBindGroupIndex.CAMERA, frameResources.cameraBindGroup);
         renderPass.setBindGroup(ShaderBindGroupIndex.INSTANCES, frameResources.instanceBindGroup);
-        renderPass.setBindGroup(ShaderBindGroupIndex.LIGHTS, frameResources.lightsBindGroup);
+        renderPass.setBindGroup(ShaderBindGroupIndex.LIGHTS, frameResources.lightBindGroup);
 
         this.#boundVertexBuffers.length = 0;
 
@@ -165,10 +165,9 @@ class RendererRenderPhase {
 
         const renderPass = commandEncoder.beginRenderPass(this.#toneMappingRenderPassDescriptor);
 
-        renderPass.setBindGroup(0, frameResources.hdrTextureBindGroup);
         renderPass.setPipeline(frameResources.toneMappingRenderPipeline);
+        renderPass.setBindGroup(0, frameResources.hdrTextureBindGroup);
         renderPass.draw(3);
-
         renderPass.end();
     }
 }

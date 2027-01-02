@@ -115,7 +115,9 @@ class Renderer {
      * @param renderView - The render view to draw.
      *
      * @throws Error if this renderer is destroyed, if the camera of the given render view is not attached to a node,
-     * or if a geometry of its scene lacks a vertex attribute that the shader of its material requires.
+     * if a geometry of its scene lacks a vertex attribute that the shader of its material requires, or if a texture
+     * with new pixels holds an image bitmap that is closed.
+     * @throws SecurityError if the browser does not permit the page to read the pixels of an image bitmap.
      *
      * @remarks A renderer that has lost its device draws nothing.
      * @remarks A canvas without area is left unchanged.

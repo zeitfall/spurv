@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Color } from '../math/index.ts';
+
 import { RenderDevice } from '../gpu/index.ts';
 
 import { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
+import { ToneMapper } from './tone-mapper.ts';
+
+import type { RenderFramePacket } from './types.ts';
 
 import { createFakeGPUDevice } from '../testing/index.ts';
 
@@ -21,6 +26,28 @@ function createSubject() {
     return { renderTargetResources, findLiveTextures, ...fakeDevice };
 }
 
+function createFramePacket(msaaSampleCount: number) {
+    const framePacket: RenderFramePacket = {
+        clearColor: new Color(),
+        msaaSampleCount,
+        toneMapper: ToneMapper.PBR_NEUTRAL,
+        cameraUniformArray: new Float32Array(20),
+        instanceCount: 0,
+        instanceWorldMatrixArray: new Float32Array(16 * 64),
+        instanceIndexToBatchIndex: [],
+        batches: [],
+        ambientLuminance: new Color(),
+        directionalLightCount: 0,
+        directionalLightArray: new Float32Array(8 * 8),
+        pointLightCount: 0,
+        pointLightArray: new Float32Array(8 * 8),
+        spotLightCount: 0,
+        spotLightArray: new Float32Array(16 * 8),
+    };
+
+    return framePacket;
+}
+
 describe('RendererPreparePhaseRenderTargetResources', () => {
     describe('msaaSampleCount', () => {
         it('returns 1 before the first update and then the sample count of the last update', () => {
@@ -29,7 +56,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
             assert.equal(renderTargetResources.msaaSampleCount, 1);
 
             for (const msaaSampleCount of [4, 1]) {
-                renderTargetResources.update(800, 600, msaaSampleCount);
+                renderTargetResources.update(createFramePacket(msaaSampleCount), 800, 600);
 
                 assert.equal(renderTargetResources.msaaSampleCount, msaaSampleCount);
             }
@@ -93,7 +120,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
         it('gives the HDR and depth textures the given size and creates no MSAA texture for one sample', () => {
             const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600, 1);
+            renderTargetResources.update(createFramePacket(1), 800, 600);
 
             const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
             const [hdrTexture] = findLiveTextures('rgba16float', 1);
@@ -110,7 +137,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
         it('creates an MSAA texture with the size and the format of the HDR texture for 4 samples', () => {
             const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600, 4);
+            renderTargetResources.update(createFramePacket(4), 800, 600);
 
             const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
             const [msaaTexture] = findLiveTextures('rgba16float', 4);
@@ -133,7 +160,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
             for (const msaaSampleCount of [1, 4]) {
                 const { renderTargetResources, textures, bindGroups } = createSubject();
 
-                renderTargetResources.update(800, 600, msaaSampleCount);
+                renderTargetResources.update(createFramePacket(msaaSampleCount), 800, 600);
 
                 const {
                     msaaTextureView,
@@ -145,7 +172,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
                 const textureCount = textures.length;
                 const bindGroupCount = bindGroups.length;
 
-                renderTargetResources.update(800, 600, msaaSampleCount);
+                renderTargetResources.update(createFramePacket(msaaSampleCount), 800, 600);
 
                 assert.equal(textures.length, textureCount);
                 assert.equal(bindGroups.length, bindGroupCount);
@@ -159,11 +186,11 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
         it('replaces every texture and its view when the size changes', () => {
             const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600, 4);
+            renderTargetResources.update(createFramePacket(4), 800, 600);
 
             const texturesA = textures.filter((texture) => texture.destroyCount === 0);
 
-            renderTargetResources.update(400, 300, 4);
+            renderTargetResources.update(createFramePacket(4), 400, 300);
 
             const texturesB = textures.filter((texture) => texture.destroyCount === 0);
             const [msaaTexture] = findLiveTextures('rgba16float', 4);
@@ -184,14 +211,14 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
         it('replaces only the MSAA and depth textures when the sample count changes', () => {
             const { renderTargetResources, findLiveTextures, textures } = createSubject();
 
-            renderTargetResources.update(800, 600, 1);
+            renderTargetResources.update(createFramePacket(1), 800, 600);
 
             const { hdrTextureView, hdrTextureBindGroup } = renderTargetResources;
 
             for (const msaaSampleCount of [4, 1, 4]) {
                 const { depthTextureView } = renderTargetResources;
 
-                renderTargetResources.update(800, 600, msaaSampleCount);
+                renderTargetResources.update(createFramePacket(msaaSampleCount), 800, 600);
 
                 const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
                 const msaaTextureViews = findLiveTextures('rgba16float', 4).map((texture) => texture.view);
@@ -220,8 +247,8 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
                 }).sort();
             }
 
-            renderTargetResources.update(800, 600, 1);
-            renderTargetResources.update(400, 300, 4);
+            renderTargetResources.update(createFramePacket(1), 800, 600);
+            renderTargetResources.update(createFramePacket(4), 400, 300);
 
             assert.deepEqual(readLiveTextures(), [
                 'depth32float 400 300 4',
@@ -229,7 +256,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
                 'rgba16float 400 300 4',
             ]);
 
-            renderTargetResources.update(200, 100, 1);
+            renderTargetResources.update(createFramePacket(1), 200, 100);
 
             assert.deepEqual(readLiveTextures(), ['depth32float 200 100 1', 'rgba16float 200 100 1']);
         });
@@ -238,7 +265,7 @@ describe('RendererPreparePhaseRenderTargetResources', () => {
             const { renderTargetResources, findLiveTextures, bindGroupLayouts, bindGroups } = createSubject();
 
             for (const width of [800, 400]) {
-                renderTargetResources.update(width, 300, 4);
+                renderTargetResources.update(createFramePacket(4), width, 300);
 
                 const [hdrTexture] = findLiveTextures('rgba16float', 1);
                 const bindGroup = bindGroups[bindGroups.length - 1];

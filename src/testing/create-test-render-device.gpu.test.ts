@@ -39,6 +39,18 @@ describe('createTestRenderDevice()', async () => {
         assert.equal(image.pixels.length, 4);
     });
 
+    it('creates a render device that permits copies from a texture', () => {
+        const texture = renderDevice.createColorTargetTexture(1, 1, 'rgba8unorm');
+
+        assert.equal(texture.raw.usage & GPUTextureUsage.COPY_SRC, GPUTextureUsage.COPY_SRC);
+    });
+
+    it('creates a render device that leaves the usage of a transient texture unchanged', () => {
+        const texture = renderDevice.createDepthTexture(1, 1);
+
+        assert.equal(texture.raw.usage, GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TRANSIENT_ATTACHMENT);
+    });
+
     it('creates a render device whose queue writes the bytes of a DataView after a garbage collection', async () => {
         const canvasContext = renderDevice.createCanvasContext(createFakeCanvas(1, 1));
         const canvasConfiguration = canvasContext.getConfiguration();

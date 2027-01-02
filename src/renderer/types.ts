@@ -47,8 +47,8 @@ interface RenderFrameResources {
     depthTextureView: GPUTextureView;
     cameraBindGroup: GPUBindGroup;
     instanceBindGroup: GPUBindGroup;
+    lightBindGroup: GPUBindGroup;
     batchRecords: RenderBatchRecord[];
-    lightsBindGroup: GPUBindGroup;
     toneMappingRenderPipeline: GPURenderPipeline;
 }
 

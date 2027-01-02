@@ -4,16 +4,22 @@ import { getVertexFormatByteSize, type VertexAttribute } from '../geometry/index
 
 import { getVertexAttributeShaderLocation, ShaderBindGroupIndex } from '../shaders/index.ts';
 
-import type { MaterialShaderDescriptor } from '../materials/index.ts';
+import type { Material, MaterialShaderDescriptor } from '../materials/index.ts';
 
 import type { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
+import type { RendererPreparePhaseCameraResources } from './renderer-prepare-phase-camera-resources.ts';
+import type { RendererPreparePhaseInstanceResources } from './renderer-prepare-phase-instance-resources.ts';
+import type { RendererPreparePhaseLightResources } from './renderer-prepare-phase-light-resources.ts';
+import type { RendererPreparePhaseMaterialBindGroupCache } from './renderer-prepare-phase-material-bind-group-cache.ts';
 
 class RendererPreparePhaseMaterialPipelineCache {
     #renderDevice: RenderDevice;
 
     #renderTargetResources: RendererPreparePhaseRenderTargetResources;
-
-    #bindGroupLayouts: Record<ShaderBindGroupIndex, GPUBindGroupLayout>;
+    #cameraResources: RendererPreparePhaseCameraResources;
+    #instanceResources: RendererPreparePhaseInstanceResources;
+    #lightResources: RendererPreparePhaseLightResources;
+    #materialBindGroupCache: RendererPreparePhaseMaterialBindGroupCache;
 
     #shaderModules: WeakMap<MaterialShaderDescriptor, GPUShaderModule>;
 
@@ -23,13 +29,18 @@ class RendererPreparePhaseMaterialPipelineCache {
     constructor(
         renderDevice: RenderDevice,
         renderTargetResources: RendererPreparePhaseRenderTargetResources,
-        bindGroupLayouts: Record<ShaderBindGroupIndex, GPUBindGroupLayout>,
+        cameraResources: RendererPreparePhaseCameraResources,
+        instanceResources: RendererPreparePhaseInstanceResources,
+        lightResources: RendererPreparePhaseLightResources,
+        materialBindGroupCache: RendererPreparePhaseMaterialBindGroupCache,
     ) {
         this.#renderDevice = renderDevice;
 
         this.#renderTargetResources = renderTargetResources;
-
-        this.#bindGroupLayouts = bindGroupLayouts;
+        this.#cameraResources = cameraResources;
+        this.#instanceResources = instanceResources;
+        this.#lightResources = lightResources;
+        this.#materialBindGroupCache = materialBindGroupCache;
 
         this.#shaderModules = new WeakMap();
 
@@ -37,60 +48,36 @@ class RendererPreparePhaseMaterialPipelineCache {
         this.#renderPipelines = new WeakMap();
     }
 
-    getOrCreateRenderPipeline(shader: MaterialShaderDescriptor, attributes: VertexAttribute[]) {
-        let renderPipelineByKey = this.#renderPipelines.get(shader) ?? null;
+    getOrCreateRenderPipeline(material: Material, attributes: VertexAttribute[]) {
+        let renderPipelineByKey = this.#renderPipelines.get(material.shader) ?? null;
 
         if (renderPipelineByKey === null) {
             renderPipelineByKey = new Map();
 
-            this.#renderPipelines.set(shader, renderPipelineByKey);
+            this.#renderPipelines.set(material.shader, renderPipelineByKey);
         }
 
-        let renderPipelineKey = `${this.#renderTargetResources.msaaSampleCount}:`;
-
-        for (const attribute of attributes) {
-            renderPipelineKey += `${attribute.format}:`;
-        }
-
+        const renderPipelineKey = this.#getRenderPipelineKey(attributes);
         let renderPipeline = renderPipelineByKey.get(renderPipelineKey) ?? null;
 
         if (renderPipeline !== null) {
             return renderPipeline;
         }
 
-        const attributeCount = attributes.length;
+        const shaderModule = this.#getOrCreateShaderModule(material);
 
-        const renderPipelineVertexBufferLayouts: GPUVertexBufferLayout[] = [];
-
-        for (let attributeIndex = 0; attributeIndex < attributeCount; attributeIndex++) {
-            const attribute = attributes[attributeIndex];
-            const attributeName = shader.requiredAttributeNames[attributeIndex];
-
-            renderPipelineVertexBufferLayouts.push({
-                arrayStride: getVertexFormatByteSize(attribute.format),
-                stepMode: 'vertex',
-                attributes: [
-                    {
-                        shaderLocation: getVertexAttributeShaderLocation(attributeName),
-                        offset: 0,
-                        format: attribute.format,
-                    },
-                ],
-            });
-        }
-
-        const shaderModule = this.#getOrCreateShaderModule(shader);
+        const vertexBufferLayouts = this.#getRenderPipelineVertexBufferLayouts(material, attributes);
 
         renderPipeline = this.#renderDevice.createRenderPipeline({
-            layout: this.#getOrCreateRenderPipelineLayout(shader),
+            layout: this.#getOrCreateRenderPipelineLayout(material),
             vertex: {
                 module: shaderModule,
-                entryPoint: shader.vertexStageEntryPoint,
-                buffers: renderPipelineVertexBufferLayouts,
+                entryPoint: material.shader.vertexStageEntryPoint,
+                buffers: vertexBufferLayouts,
             },
             fragment: {
                 module: shaderModule,
-                entryPoint: shader.fragmentStageEntryPoint,
+                entryPoint: material.shader.fragmentStageEntryPoint,
                 targets: [{ format: this.#renderTargetResources.hdrTextureFormat }],
             },
             primitive: {
@@ -112,44 +99,72 @@ class RendererPreparePhaseMaterialPipelineCache {
         return renderPipeline;
     }
 
-    #getOrCreateRenderPipelineLayout(shader: MaterialShaderDescriptor) {
-        let renderPipelineLayout = this.#renderPipelineLayouts.get(shader) ?? null;
+    #getRenderPipelineKey(attributes: VertexAttribute[]) {
+        return attributes
+            .map((attribute) => attribute.format.toString())
+            .concat(this.#renderTargetResources.msaaSampleCount.toString())
+            .join('-');
+    }
 
-        if (renderPipelineLayout === null) {
-            const renderPipelineBindGroupLayouts: GPUBindGroupLayout[] = [];
+    #getRenderPipelineVertexBufferLayouts(material: Material, attributes: VertexAttribute[]) {
+        const vertexBufferLayouts: GPUVertexBufferLayout[] = [];
 
-            renderPipelineBindGroupLayouts[ShaderBindGroupIndex.CAMERA] =
-                this.#bindGroupLayouts[ShaderBindGroupIndex.CAMERA];
-            renderPipelineBindGroupLayouts[ShaderBindGroupIndex.INSTANCES] =
-                this.#bindGroupLayouts[ShaderBindGroupIndex.INSTANCES];
+        for (let attributeIndex = 0; attributeIndex < attributes.length; attributeIndex++) {
+            const attribute = attributes[attributeIndex];
+            const attributeName = material.shader.requiredAttributeNames[attributeIndex];
 
-            if (shader.parametersByteSize > 0) {
-                renderPipelineBindGroupLayouts[ShaderBindGroupIndex.MATERIAL] =
-                    this.#bindGroupLayouts[ShaderBindGroupIndex.MATERIAL];
-            }
-
-            if (shader.requiresLights) {
-                renderPipelineBindGroupLayouts[ShaderBindGroupIndex.LIGHTS] =
-                    this.#bindGroupLayouts[ShaderBindGroupIndex.LIGHTS];
-            }
-
-            renderPipelineLayout = this.#renderDevice.createPipelineLayout({
-                bindGroupLayouts: renderPipelineBindGroupLayouts,
+            vertexBufferLayouts.push({
+                arrayStride: getVertexFormatByteSize(attribute.format),
+                stepMode: 'vertex',
+                attributes: [
+                    {
+                        shaderLocation: getVertexAttributeShaderLocation(attributeName),
+                        offset: 0,
+                        format: attribute.format,
+                    },
+                ],
             });
-
-            this.#renderPipelineLayouts.set(shader, renderPipelineLayout);
         }
+
+        return vertexBufferLayouts;
+    }
+
+    #getOrCreateRenderPipelineLayout(material: Material) {
+        let renderPipelineLayout = this.#renderPipelineLayouts.get(material.shader) ?? null;
+
+        if (renderPipelineLayout !== null) {
+            return renderPipelineLayout;
+        }
+
+        const bindGroupLayouts: GPUBindGroupLayout[] = [];
+
+        bindGroupLayouts[ShaderBindGroupIndex.CAMERA] = this.#cameraResources.bindGroupLayout;
+        bindGroupLayouts[ShaderBindGroupIndex.INSTANCES] = this.#instanceResources.bindGroupLayout;
+
+        const materialBindGroupLayout = this.#materialBindGroupCache.getOrCreateBindGroupLayout(material);
+
+        if (materialBindGroupLayout !== null) {
+            bindGroupLayouts[ShaderBindGroupIndex.MATERIAL] = materialBindGroupLayout;
+        }
+
+        if (material.shader.requiresLights) {
+            bindGroupLayouts[ShaderBindGroupIndex.LIGHTS] = this.#lightResources.bindGroupLayout;
+        }
+
+        renderPipelineLayout = this.#renderDevice.createPipelineLayout({ bindGroupLayouts });
+
+        this.#renderPipelineLayouts.set(material.shader, renderPipelineLayout);
 
         return renderPipelineLayout;
     }
 
-    #getOrCreateShaderModule(shader: MaterialShaderDescriptor) {
-        let shaderModule = this.#shaderModules.get(shader) ?? null;
+    #getOrCreateShaderModule(material: Material) {
+        let shaderModule = this.#shaderModules.get(material.shader) ?? null;
 
         if (shaderModule === null) {
-            shaderModule = this.#renderDevice.createShaderModule(shader.code);
+            shaderModule = this.#renderDevice.createShaderModule(material.shader.code);
 
-            this.#shaderModules.set(shader, shaderModule);
+            this.#shaderModules.set(material.shader, shaderModule);
         }
 
         return shaderModule;

@@ -21,7 +21,13 @@ import {
     VertexFormat,
 } from '../geometry/index.ts';
 
-import { NormalMaterial, type Material } from '../materials/index.ts';
+import { Texture } from '../textures/index.ts';
+
+import {
+    NormalMaterial,
+    StandardMaterial,
+    type Material,
+} from '../materials/index.ts';
 
 import { Mesh } from '../meshes/index.ts';
 
@@ -194,10 +200,11 @@ function createFakeDevice() {
     const gpuDevice = {
         limits: { maxTextureDimension2D: MAX_TEXTURE_DIMENSION },
         lost,
-        queue: { writeBuffer: () => {}, submit },
+        queue: { writeBuffer: () => {}, writeTexture: () => {}, submit },
         addEventListener: () => {},
         createTexture,
         createBuffer,
+        createSampler: () => ({}),
         createShaderModule,
         createBindGroupLayout: () => ({}),
         createBindGroup: () => ({}),
@@ -323,7 +330,7 @@ describe('Renderer', () => {
         Object.assign(globalThis, {
             GPUBufferUsage: BUFFER_USAGE,
             GPUShaderStage: { VERTEX: 1, FRAGMENT: 2 },
-            GPUTextureUsage: { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 },
+            GPUTextureUsage: { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 },
         });
     });
 
@@ -599,6 +606,40 @@ describe('Renderer', () => {
             assert.throws(() => renderer.render(new RenderView(scene, createCamera())), {
                 name: 'Error',
                 message: /^RendererPreparePhase\.execute: expected a geometry with the attribute NORMAL, /,
+            });
+        });
+
+        it('throws for a textured material on a geometry without texture coordinates', () => {
+            const { renderer } = createSubject();
+            const scene = new Scene();
+
+            appendMesh(scene, createTriangleGeometry(), new StandardMaterial().setBaseColorTexture(new Texture()));
+
+            assert.throws(() => renderer.render(new RenderView(scene, createCamera())), {
+                name: 'Error',
+                message: /^RendererPreparePhase\.execute: expected a geometry with the attribute UV, /,
+            });
+        });
+
+        it('throws for a texture whose image bitmap is closed before its upload', () => {
+            const { renderer } = createSubject();
+            const scene = new Scene();
+            const imageBitmap = { width: 4, height: 2 };
+            const texture = new Texture().setFromImageBitmap(imageBitmap as ImageBitmap);
+
+            const geometry = createTriangleGeometry().setAttribute(
+                VertexAttributeName.UV,
+                new VertexAttribute([0, 0, 1, 0, 0, 1], VertexFormat.FLOAT32X2),
+            );
+
+            appendMesh(scene, geometry, new StandardMaterial().setBaseColorTexture(texture));
+
+            imageBitmap.width = 0;
+            imageBitmap.height = 0;
+
+            assert.throws(() => renderer.render(new RenderView(scene, createCamera())), {
+                name: 'Error',
+                message: /: expected an open image bitmap, received a closed image bitmap\.$/,
             });
         });
 

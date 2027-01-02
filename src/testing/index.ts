@@ -10,5 +10,7 @@ export {
     computeFaceNormal,
 } from './geometry-triangles.ts';
 export { readCanvasImage } from './read-canvas-image.ts';
+export { readGPUDevice } from './read-gpu-device.ts';
+export { readTextureMipLevel } from './read-texture-mip-level.ts';
 
 export type { RGBAImage } from './types.ts';

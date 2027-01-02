@@ -2,15 +2,16 @@ import type { RenderDevice } from '../gpu/index.ts';
 
 import { getGeometryIndexArray, type VertexAttribute } from '../geometry/index.ts';
 
-import { ShaderBindGroupIndex } from '../shaders/index.ts';
-
+import { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
 import { RendererPreparePhaseCameraResources } from './renderer-prepare-phase-camera-resources.ts';
-import { RendererPreparePhaseGeometryCache } from './renderer-prepare-phase-geometry-cache.ts';
 import { RendererPreparePhaseInstanceResources } from './renderer-prepare-phase-instance-resources.ts';
 import { RendererPreparePhaseLightResources } from './renderer-prepare-phase-light-resources.ts';
-import { RendererPreparePhaseMaterialCache } from './renderer-prepare-phase-material-cache.ts';
+import { RendererPreparePhaseGeometryCache } from './renderer-prepare-phase-geometry-cache.ts';
+import { RendererPreparePhaseTextureCache } from './renderer-prepare-phase-texture-cache.ts';
+import { RendererPreparePhaseTextureMipLevelGenerator } from './renderer-prepare-phase-texture-mip-level-generator.ts';
+import { RendererPreparePhaseTextureSamplerCache } from './renderer-prepare-phase-texture-sampler-cache.ts';
+import { RendererPreparePhaseMaterialBindGroupCache } from './renderer-prepare-phase-material-bind-group-cache.ts';
 import { RendererPreparePhaseMaterialPipelineCache } from './renderer-prepare-phase-material-pipeline-cache.ts';
-import { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
 import { RendererPreparePhaseToneMapperPipelineCache } from './renderer-prepare-phase-tone-mapper-pipeline-cache.ts';
 
 import type {
@@ -27,8 +28,13 @@ class RendererPreparePhase {
     #lightResources: RendererPreparePhaseLightResources;
 
     #geometryCache: RendererPreparePhaseGeometryCache;
-    #materialCache: RendererPreparePhaseMaterialCache;
+
+    #textureCache: RendererPreparePhaseTextureCache;
+    #textureSamplerCache: RendererPreparePhaseTextureSamplerCache;
+
+    #materialBindGroupCache: RendererPreparePhaseMaterialBindGroupCache;
     #materialPipelineCache: RendererPreparePhaseMaterialPipelineCache;
+
     #toneMapperPipelineCache: RendererPreparePhaseToneMapperPipelineCache;
 
     #batchRecords: WeakMap<RenderBatch, RenderBatchRecord>;
@@ -42,22 +48,30 @@ class RendererPreparePhase {
         this.#lightResources = new RendererPreparePhaseLightResources(renderDevice);
 
         this.#geometryCache = new RendererPreparePhaseGeometryCache(renderDevice);
-        this.#materialCache = new RendererPreparePhaseMaterialCache(renderDevice);
+
+        const textureMipLevelGenerator = new RendererPreparePhaseTextureMipLevelGenerator(renderDevice);
+
+        this.#textureCache = new RendererPreparePhaseTextureCache(renderDevice, textureMipLevelGenerator);
+        this.#textureSamplerCache = new RendererPreparePhaseTextureSamplerCache(renderDevice);
+
+        this.#materialBindGroupCache = new RendererPreparePhaseMaterialBindGroupCache(
+            renderDevice,
+            this.#textureCache,
+            this.#textureSamplerCache,
+        );
 
         this.#materialPipelineCache = new RendererPreparePhaseMaterialPipelineCache(
             renderDevice,
             this.#renderTargetResources,
-            {
-                [ShaderBindGroupIndex.CAMERA]: this.#cameraResources.bindGroupLayout,
-                [ShaderBindGroupIndex.INSTANCES]: this.#instanceResources.bindGroupLayout,
-                [ShaderBindGroupIndex.MATERIAL]: this.#materialCache.bindGroupLayout,
-                [ShaderBindGroupIndex.LIGHTS]: this.#lightResources.bindGroupLayout,
-            },
+            this.#cameraResources,
+            this.#instanceResources,
+            this.#lightResources,
+            this.#materialBindGroupCache,
         );
 
         this.#toneMapperPipelineCache = new RendererPreparePhaseToneMapperPipelineCache(
             renderDevice,
-            this.#renderTargetResources.hdrTextureBindGroupLayout,
+            this.#renderTargetResources,
         );
 
         this.#batchRecords = new WeakMap();
@@ -69,8 +83,8 @@ class RendererPreparePhase {
             depthTextureView: this.#renderTargetResources.depthTextureView,
             cameraBindGroup: this.#cameraResources.bindGroup,
             instanceBindGroup: this.#instanceResources.bindGroup,
+            lightBindGroup: this.#lightResources.bindGroup,
             batchRecords: [],
-            lightsBindGroup: this.#lightResources.bindGroup,
             // @ts-expect-error TS2322: The first frame assigns the pipeline of its tone mapper.
             toneMappingRenderPipeline: null,
         };
@@ -80,15 +94,15 @@ class RendererPreparePhase {
         this.#prepareRenderTargetResources(framePacket, canvasWidth, canvasHeight);
         this.#prepareCameraResources(framePacket);
         this.#prepareInstanceResources(framePacket);
-        this.#prepareBatchRecords(framePacket);
         this.#prepareLightResources(framePacket);
+        this.#prepareBatchRecords(framePacket);
         this.#prepareToneMappingResources(framePacket);
 
         return this.#frameResources;
     }
 
     #prepareRenderTargetResources(framePacket: RenderFramePacket, canvasWidth: number, canvasHeight: number) {
-        this.#renderTargetResources.update(canvasWidth, canvasHeight, framePacket.msaaSampleCount);
+        this.#renderTargetResources.update(framePacket, canvasWidth, canvasHeight);
 
         this.#frameResources.msaaTextureView = this.#renderTargetResources.msaaTextureView;
         this.#frameResources.hdrTextureView = this.#renderTargetResources.hdrTextureView;
@@ -98,12 +112,20 @@ class RendererPreparePhase {
 
     #prepareCameraResources(framePacket: RenderFramePacket) {
         this.#cameraResources.update(framePacket);
+
+        this.#frameResources.cameraBindGroup = this.#cameraResources.bindGroup;
     }
 
     #prepareInstanceResources(framePacket: RenderFramePacket) {
         this.#instanceResources.update(framePacket);
 
         this.#frameResources.instanceBindGroup = this.#instanceResources.bindGroup;
+    }
+
+    #prepareLightResources(framePacket: RenderFramePacket) {
+        this.#lightResources.update(framePacket);
+
+        this.#frameResources.lightBindGroup = this.#lightResources.bindGroup;
     }
 
     #prepareBatchRecords(framePacket: RenderFramePacket) {
@@ -116,12 +138,8 @@ class RendererPreparePhase {
 
             const attributes = this.#collectRequiredAttributes(batch);
 
-            const renderPipeline = this.#materialPipelineCache.getOrCreateRenderPipeline(
-                batch.material.shader,
-                attributes,
-            );
-
-            const materialBindGroup = this.#materialCache.updateOrCreateBindGroup(batch.material);
+            const renderPipeline = this.#materialPipelineCache.getOrCreateRenderPipeline(batch.material, attributes);
+            const materialBindGroup = this.#materialBindGroupCache.updateOrCreateBindGroup(batch.material);
             const vertexBuffers = this.#updateOrCreateVertexBuffers(attributes);
             const indexBuffer = this.#geometryCache.updateOrCreateIndexBuffer(batch.geometry);
 
@@ -203,12 +221,6 @@ class RendererPreparePhase {
         }
 
         return batchRecord;
-    }
-
-    #prepareLightResources(framePacket: RenderFramePacket) {
-        this.#lightResources.update(framePacket);
-
-        this.#frameResources.lightsBindGroup = this.#lightResources.bindGroup;
     }
 
     #prepareToneMappingResources(framePacket: RenderFramePacket) {

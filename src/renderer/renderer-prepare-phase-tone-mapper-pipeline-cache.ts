@@ -2,6 +2,7 @@ import type { RenderDevice } from '../gpu/index.ts';
 
 import { getToneMapperShader } from './tone-mapper-shaders.ts';
 
+import type { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
 import type { ToneMapper } from './tone-mapper.ts';
 
 class RendererPreparePhaseToneMapperPipelineCache {
@@ -10,11 +11,11 @@ class RendererPreparePhaseToneMapperPipelineCache {
     #renderPipelineLayout: GPUPipelineLayout;
     #renderPipelines: Map<ToneMapper, GPURenderPipeline>;
 
-    constructor(renderDevice: RenderDevice, hdrTextureBindGroupLayout: GPUBindGroupLayout) {
+    constructor(renderDevice: RenderDevice, renderTargetResources: RendererPreparePhaseRenderTargetResources) {
         this.#renderDevice = renderDevice;
 
         this.#renderPipelineLayout = renderDevice.createPipelineLayout({
-            bindGroupLayouts: [hdrTextureBindGroupLayout],
+            bindGroupLayouts: [renderTargetResources.hdrTextureBindGroupLayout],
         });
 
         this.#renderPipelines = new Map();

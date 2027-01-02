@@ -46,6 +46,7 @@ function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
         depthTextureView: {} as unknown as GPUTextureView,
         cameraBindGroup: {} as unknown as GPUBindGroup,
         instanceBindGroup: {} as unknown as GPUBindGroup,
+        lightBindGroup: {} as unknown as GPUBindGroup,
         batchRecords: batchRenderPipelines.map((renderPipeline) => ({
             renderPipeline,
             materialBindGroup: null,
@@ -54,7 +55,6 @@ function createFrameResources(batchRenderPipelines: GPURenderPipeline[]) {
             indexFormat: null,
             drawCount: 0,
         })),
-        lightsBindGroup: {} as unknown as GPUBindGroup,
         toneMappingRenderPipeline: createRenderPipeline(),
     };
 

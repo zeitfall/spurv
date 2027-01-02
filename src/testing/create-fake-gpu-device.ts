@@ -31,6 +31,20 @@ interface FakeTexture {
     destroy(): void;
 }
 
+interface FakeBytesWrite {
+    texture: FakeTexture;
+    data: ArrayBufferView;
+}
+
+interface FakeImageBitmapWrite {
+    texture: FakeTexture;
+    imageBitmap: unknown;
+}
+
+interface FakeSampler {
+    descriptor: GPUSamplerDescriptor;
+}
+
 interface FakeShaderModule {
     code: string;
     getCompilationInfo(): Promise<object>;
@@ -54,12 +68,14 @@ interface FakeRenderPipeline {
 }
 
 /**
- * Creates a fake WebGPU device, the lists of the objects that it creates, and the list of its writes to buffers.
+ * Creates a fake WebGPU device, the lists of the objects that it creates, and the lists of its writes to buffers and
+ * textures.
  *
  * @remarks The lists hold the objects that the methods of the device return, in the order of their creation.
- * @remarks Each write changes the contents of its buffer.
- * @remarks The device throws an Error for a write to a destroyed buffer, for a data offset other than 0, and for a
- * byte length that is not a multiple of 4.
+ * @remarks Each write to a buffer changes the contents of the buffer.
+ * @remarks The device throws an Error for a write to a destroyed buffer or to a destroyed texture.
+ * @remarks The device throws an Error for a write to a buffer with a data offset other than 0 or with a byte length
+ * that is not a multiple of 4.
  * @remarks The call defines the global objects of WebGPU, such as `GPUBufferUsage`, and never removes them.
  */
 function createFakeGPUDevice() {
@@ -69,6 +85,10 @@ function createFakeGPUDevice() {
     const bufferWrites: FakeBufferWrite[] = [];
 
     const textures: FakeTexture[] = [];
+    const bytesWrites: FakeBytesWrite[] = [];
+    const imageBitmapWrites: FakeImageBitmapWrite[] = [];
+
+    const samplers: FakeSampler[] = [];
     const shaderModules: FakeShaderModule[] = [];
 
     const bindGroupLayouts: FakeBindGroupLayout[] = [];
@@ -143,6 +163,37 @@ function createFakeGPUDevice() {
         return texture;
     }
 
+    function writeTexture(destination: GPUTexelCopyTextureInfo, data: ArrayBufferView) {
+        const texture = destination.texture as unknown as FakeTexture;
+
+        if (texture.destroyCount > 0) {
+            throw new Error('writeTexture: expected a texture that is not destroyed, received a destroyed texture.');
+        }
+
+        bytesWrites.push({ texture, data });
+    }
+
+    function copyExternalImageToTexture(
+        source: GPUCopyExternalImageSourceInfo,
+        destination: GPUCopyExternalImageDestInfo,
+    ) {
+        const texture = destination.texture as unknown as FakeTexture;
+
+        if (texture.destroyCount > 0) {
+            throw new Error('copyExternalImageToTexture: expected a texture that is not destroyed, received a destroyed texture.');
+        }
+
+        imageBitmapWrites.push({ texture, imageBitmap: source.source });
+    }
+
+    function createSampler(descriptor: GPUSamplerDescriptor) {
+        const sampler: FakeSampler = { descriptor };
+
+        samplers.push(sampler);
+
+        return sampler;
+    }
+
     function createShaderModule(descriptor: GPUShaderModuleDescriptor) {
         const shaderModule: FakeShaderModule = {
             code: descriptor.code,
@@ -188,10 +239,11 @@ function createFakeGPUDevice() {
 
     const gpuDevice = {
         lost: new Promise<GPUDeviceLostInfo>(() => {}),
-        queue: { writeBuffer },
+        queue: { writeBuffer, writeTexture, copyExternalImageToTexture },
         addEventListener: () => {},
         createBuffer,
         createTexture,
+        createSampler,
         createShaderModule,
         createBindGroupLayout,
         createBindGroup,
@@ -204,6 +256,9 @@ function createFakeGPUDevice() {
         buffers,
         bufferWrites,
         textures,
+        bytesWrites,
+        imageBitmapWrites,
+        samplers,
         shaderModules,
         bindGroupLayouts,
         bindGroups,

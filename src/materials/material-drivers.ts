@@ -1,8 +1,12 @@
+import type { Texture, TextureSampler } from '../textures/index.ts';
+
 import type { Material } from './material.ts';
 
 interface MaterialDriver {
     updateVersion(): number;
     writeParametersToArray(array: Float32Array): Float32Array;
+    collectTexturesInto(array: Array<Texture | null>): Array<Texture | null>;
+    collectTextureSamplersInto(array: Array<TextureSampler | null>): Array<TextureSampler | null>;
 }
 
 const materialDrivers = new WeakMap<Material, MaterialDriver>();

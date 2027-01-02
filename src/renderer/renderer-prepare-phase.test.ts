@@ -36,6 +36,7 @@ const POSITION_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
     fragmentStageEntryPoint: 'fragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION]),
     parametersByteSize: 0,
+    sampledTextureCount: 0,
     requiresLights: false,
 });
 
@@ -124,13 +125,13 @@ describe('RendererPreparePhase', () => {
             for (const canvasWidth of [800, 400]) {
                 const frameResources = preparePhase.execute(framePacket, canvasWidth, 300);
 
-                const [hdrTexture, depthTexture] = textures.filter((texture) => texture.destroyCount === 0);
+                const liveTextures = textures.filter((texture) => texture.destroyCount === 0);
+                const [hdrTexture] = liveTextures.filter((texture) => texture.format === 'rgba16float');
+                const [depthTexture] = liveTextures.filter((texture) => texture.format === 'depth32float');
                 const hdrTextureBindGroup = findFakeObject(bindGroups, frameResources.hdrTextureBindGroup);
 
-                assert.equal(hdrTexture.format, 'rgba16float');
                 assert.equal(hdrTexture.width, canvasWidth);
                 assert.equal(hdrTexture.height, 300);
-                assert.equal(depthTexture.format, 'depth32float');
                 assert.equal(depthTexture.width, canvasWidth);
                 assert.equal(depthTexture.height, 300);
                 assert.equal(frameResources.hdrTextureView, hdrTexture.view);
@@ -186,7 +187,7 @@ describe('RendererPreparePhase', () => {
 
             const cameraBindGroup = findFakeObject(bindGroups, frameResources.cameraBindGroup);
             const instanceBindGroup = findFakeObject(bindGroups, frameResources.instanceBindGroup);
-            const lightsBindGroup = findFakeObject(bindGroups, frameResources.lightsBindGroup);
+            const lightBindGroup = findFakeObject(bindGroups, frameResources.lightBindGroup);
 
             const cameraWrite = bufferWrites.find((write) => write.data === framePacket.cameraUniformArray);
             const instanceWrite = bufferWrites.find((write) => write.data === framePacket.instanceWorldMatrixArray);
@@ -197,14 +198,14 @@ describe('RendererPreparePhase', () => {
             assert.ok(pointLightWrite);
             assert.equal(cameraBindGroup.entries[0].resource, cameraWrite.buffer);
             assert.equal(instanceBindGroup.entries[0].resource, instanceWrite.buffer);
-            assert.equal(lightsBindGroup.entries[2].resource, pointLightWrite.buffer);
+            assert.equal(lightBindGroup.entries[2].resource, pointLightWrite.buffer);
         });
 
         it('keeps the bind groups while the arrays of the frame packet keep their sizes', () => {
             const { preparePhase, bindGroups } = createSubject();
             const framePacket = createFramePacket([]);
 
-            const { cameraBindGroup, instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+            const { cameraBindGroup, instanceBindGroup, lightBindGroup } = preparePhase.execute(
                 framePacket,
                 CANVAS_WIDTH,
                 CANVAS_HEIGHT,
@@ -215,7 +216,7 @@ describe('RendererPreparePhase', () => {
 
             assert.equal(frameResources.cameraBindGroup, cameraBindGroup);
             assert.equal(frameResources.instanceBindGroup, instanceBindGroup);
-            assert.equal(frameResources.lightsBindGroup, lightsBindGroup);
+            assert.equal(frameResources.lightBindGroup, lightBindGroup);
             assert.equal(bindGroups.length, bindGroupCount);
         });
 
@@ -223,7 +224,7 @@ describe('RendererPreparePhase', () => {
             const { preparePhase, buffers, bindGroups } = createSubject();
             const framePacket = createFramePacket([]);
 
-            const { cameraBindGroup, instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+            const { cameraBindGroup, instanceBindGroup, lightBindGroup } = preparePhase.execute(
                 framePacket,
                 CANVAS_WIDTH,
                 CANVAS_HEIGHT,
@@ -239,14 +240,14 @@ describe('RendererPreparePhase', () => {
             assert.notEqual(frameResources.instanceBindGroup, instanceBindGroup);
             assert.equal(instanceBuffer.destroyCount, 0);
             assert.equal(frameResources.cameraBindGroup, cameraBindGroup);
-            assert.equal(frameResources.lightsBindGroup, lightsBindGroup);
+            assert.equal(frameResources.lightBindGroup, lightBindGroup);
         });
 
         it('replaces only the bind group of the lights when the array of one kind grows', () => {
             const { preparePhase, buffers, bindGroups } = createSubject();
             const framePacket = createFramePacket([]);
 
-            const { cameraBindGroup, instanceBindGroup, lightsBindGroup } = preparePhase.execute(
+            const { cameraBindGroup, instanceBindGroup, lightBindGroup } = preparePhase.execute(
                 framePacket,
                 CANVAS_WIDTH,
                 CANVAS_HEIGHT,
@@ -256,10 +257,10 @@ describe('RendererPreparePhase', () => {
 
             const frameResources = preparePhase.execute(framePacket, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-            const { entries } = findFakeObject(bindGroups, frameResources.lightsBindGroup);
+            const { entries } = findFakeObject(bindGroups, frameResources.lightBindGroup);
             const spotLightBuffer = findFakeObject(buffers, entries[3].resource);
 
-            assert.notEqual(frameResources.lightsBindGroup, lightsBindGroup);
+            assert.notEqual(frameResources.lightBindGroup, lightBindGroup);
             assert.equal(spotLightBuffer.destroyCount, 0);
             assert.equal(frameResources.cameraBindGroup, cameraBindGroup);
             assert.equal(frameResources.instanceBindGroup, instanceBindGroup);
@@ -300,7 +301,7 @@ describe('RendererPreparePhase', () => {
                 findFakeObject(bindGroups, frameResources.cameraBindGroup).layout,
                 findFakeObject(bindGroups, frameResources.instanceBindGroup).layout,
                 findFakeObject(bindGroups, materialBindGroup).layout,
-                findFakeObject(bindGroups, frameResources.lightsBindGroup).layout,
+                findFakeObject(bindGroups, frameResources.lightBindGroup).layout,
             ]);
         });
 

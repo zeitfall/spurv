@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Color } from '../math/index.ts';
+
 import { RenderDevice } from '../gpu/index.ts';
 
 import {
@@ -9,12 +11,20 @@ import {
     VertexFormat,
 } from '../geometry/index.ts';
 
-import { ShaderBindGroupIndex } from '../shaders/index.ts';
+import { Material, type MaterialShaderDescriptor } from '../materials/index.ts';
 
-import type { MaterialShaderDescriptor } from '../materials/index.ts';
-
-import { RendererPreparePhaseMaterialPipelineCache } from './renderer-prepare-phase-material-pipeline-cache.ts';
 import { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
+import { RendererPreparePhaseCameraResources } from './renderer-prepare-phase-camera-resources.ts';
+import { RendererPreparePhaseInstanceResources } from './renderer-prepare-phase-instance-resources.ts';
+import { RendererPreparePhaseLightResources } from './renderer-prepare-phase-light-resources.ts';
+import { RendererPreparePhaseTextureCache } from './renderer-prepare-phase-texture-cache.ts';
+import { RendererPreparePhaseTextureSamplerCache } from './renderer-prepare-phase-texture-sampler-cache.ts';
+import { RendererPreparePhaseMaterialBindGroupCache } from './renderer-prepare-phase-material-bind-group-cache.ts';
+import { RendererPreparePhaseMaterialPipelineCache } from './renderer-prepare-phase-material-pipeline-cache.ts';
+import { ToneMapper } from './tone-mapper.ts';
+
+import type { RendererPreparePhaseTextureMipLevelGenerator } from './renderer-prepare-phase-texture-mip-level-generator.ts';
+import type { RenderFramePacket } from './types.ts';
 
 import { assertArrayIdentical, createFakeGPUDevice } from '../testing/index.ts';
 
@@ -24,6 +34,7 @@ const PLAIN_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
     fragmentStageEntryPoint: 'plainFragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION, VertexAttributeName.UV]),
     parametersByteSize: 0,
+    sampledTextureCount: 0,
     requiresLights: false,
 });
 
@@ -45,25 +56,59 @@ const LIGHT_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze({
     requiresLights: true,
 });
 
+class ShaderMaterial extends Material {
+    #shader: Readonly<MaterialShaderDescriptor>;
+
+    constructor(shader: Readonly<MaterialShaderDescriptor>) {
+        super();
+
+        this.#shader = shader;
+    }
+
+    override get shader() {
+        return this.#shader;
+    }
+}
+
 function createSubject() {
     const fakeDevice = createFakeGPUDevice();
     const renderDevice = new RenderDevice(fakeDevice.gpuDevice, 'rgba8unorm');
     const renderTargetResources = new RendererPreparePhaseRenderTargetResources(renderDevice);
+    const cameraResources = new RendererPreparePhaseCameraResources(renderDevice);
+    const instanceResources = new RendererPreparePhaseInstanceResources(renderDevice);
+    const lightResources = new RendererPreparePhaseLightResources(renderDevice);
 
-    const bindGroupLayoutByIndex = {
-        [ShaderBindGroupIndex.CAMERA]: renderDevice.createBindGroupLayout({ entries: [] }),
-        [ShaderBindGroupIndex.INSTANCES]: renderDevice.createBindGroupLayout({ entries: [] }),
-        [ShaderBindGroupIndex.MATERIAL]: renderDevice.createBindGroupLayout({ entries: [] }),
-        [ShaderBindGroupIndex.LIGHTS]: renderDevice.createBindGroupLayout({ entries: [] }),
-    };
+    const mipLevelGenerator = {
+        generate: () => {},
+    } as unknown as RendererPreparePhaseTextureMipLevelGenerator;
+
+    const textureCache = new RendererPreparePhaseTextureCache(renderDevice, mipLevelGenerator);
+    const textureSamplerCache = new RendererPreparePhaseTextureSamplerCache(renderDevice);
+
+    const materialBindGroupCache = new RendererPreparePhaseMaterialBindGroupCache(
+        renderDevice,
+        textureCache,
+        textureSamplerCache,
+    );
 
     const materialPipelineCache = new RendererPreparePhaseMaterialPipelineCache(
         renderDevice,
         renderTargetResources,
-        bindGroupLayoutByIndex,
+        cameraResources,
+        instanceResources,
+        lightResources,
+        materialBindGroupCache,
     );
 
-    return { materialPipelineCache, renderTargetResources, bindGroupLayoutByIndex, ...fakeDevice };
+    return {
+        materialPipelineCache,
+        renderTargetResources,
+        cameraResources,
+        instanceResources,
+        lightResources,
+        materialBindGroupCache,
+        ...fakeDevice,
+    };
 }
 
 function createAttributes() {
@@ -73,12 +118,35 @@ function createAttributes() {
     ];
 }
 
+function createFramePacket(msaaSampleCount: number) {
+    const framePacket: RenderFramePacket = {
+        clearColor: new Color(),
+        msaaSampleCount,
+        toneMapper: ToneMapper.PBR_NEUTRAL,
+        cameraUniformArray: new Float32Array(20),
+        instanceCount: 0,
+        instanceWorldMatrixArray: new Float32Array(16 * 64),
+        instanceIndexToBatchIndex: [],
+        batches: [],
+        ambientLuminance: new Color(),
+        directionalLightCount: 0,
+        directionalLightArray: new Float32Array(8 * 8),
+        pointLightCount: 0,
+        pointLightArray: new Float32Array(8 * 8),
+        spotLightCount: 0,
+        spotLightArray: new Float32Array(16 * 8),
+    };
+
+    return framePacket;
+}
+
 describe('RendererPreparePhaseMaterialPipelineCache', () => {
     describe('getOrCreateRenderPipeline()', () => {
         it('describes a render pipeline by the shader, the formats of the attributes, and the render targets', () => {
             const { materialPipelineCache, shaderModules, pipelineLayouts, renderPipelines } = createSubject();
+            const material = new ShaderMaterial(PLAIN_SHADER);
 
-            const renderPipeline = materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, createAttributes());
+            const renderPipeline = materialPipelineCache.getOrCreateRenderPipeline(material, createAttributes());
 
             const { layout, vertex, fragment, primitive, multisample, depthStencil } = renderPipelines[0].descriptor;
 
@@ -112,11 +180,13 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
             });
         });
 
-        it('returns the same render pipeline for one shader and attributes of the same formats', () => {
+        it('returns the same render pipeline for materials of one shader and attributes of the same formats', () => {
             const { materialPipelineCache, shaderModules, renderPipelines } = createSubject();
+            const materialA = new ShaderMaterial(PLAIN_SHADER);
+            const materialB = new ShaderMaterial(PLAIN_SHADER);
 
-            const renderPipelineA = materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, createAttributes());
-            const renderPipelineB = materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, createAttributes());
+            const renderPipelineA = materialPipelineCache.getOrCreateRenderPipeline(materialA, createAttributes());
+            const renderPipelineB = materialPipelineCache.getOrCreateRenderPipeline(materialB, createAttributes());
 
             assert.equal(renderPipelineB, renderPipelineA);
             assert.equal(shaderModules.length, 1);
@@ -125,10 +195,12 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
 
         it('creates a render pipeline with a shader module and a layout of its own for each shader', () => {
             const { materialPipelineCache, shaderModules, pipelineLayouts, renderPipelines } = createSubject();
+            const materialA = new ShaderMaterial(PLAIN_SHADER);
+            const materialB = new ShaderMaterial(LIGHT_SHADER);
             const attributes = createAttributes();
 
-            const renderPipelineA = materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, attributes);
-            const renderPipelineB = materialPipelineCache.getOrCreateRenderPipeline(LIGHT_SHADER, attributes);
+            const renderPipelineA = materialPipelineCache.getOrCreateRenderPipeline(materialA, attributes);
+            const renderPipelineB = materialPipelineCache.getOrCreateRenderPipeline(materialB, attributes);
 
             assert.notEqual(renderPipelineB, renderPipelineA);
             assert.deepEqual(shaderModules.map((shaderModule) => shaderModule.code), ['plain', 'light']);
@@ -139,11 +211,12 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
 
         it('creates a render pipeline for attributes of other formats from the same shader module and layout', () => {
             const { materialPipelineCache, shaderModules, pipelineLayouts, renderPipelines } = createSubject();
+            const material = new ShaderMaterial(PLAIN_SHADER);
             const [attributeA, attributeB] = createAttributes();
 
-            materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, [attributeA, attributeB]);
-            materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, [attributeB, attributeB]);
-            materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, [attributeA, attributeA]);
+            materialPipelineCache.getOrCreateRenderPipeline(material, [attributeA, attributeB]);
+            materialPipelineCache.getOrCreateRenderPipeline(material, [attributeB, attributeB]);
+            materialPipelineCache.getOrCreateRenderPipeline(material, [attributeA, attributeA]);
 
             const [positionBufferLayout] = [...renderPipelines[1].descriptor.vertex.buffers ?? []];
 
@@ -159,12 +232,13 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
 
         it('creates and retains a render pipeline for each MSAA sample count of the render targets', () => {
             const { materialPipelineCache, renderTargetResources, shaderModules, renderPipelines } = createSubject();
+            const material = new ShaderMaterial(PLAIN_SHADER);
             const attributes = createAttributes();
 
             const [renderPipelineA, renderPipelineB, renderPipelineC] = [1, 4, 1].map((msaaSampleCount) => {
-                renderTargetResources.update(800, 600, msaaSampleCount);
+                renderTargetResources.update(createFramePacket(msaaSampleCount), 800, 600);
 
-                return materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, attributes);
+                return materialPipelineCache.getOrCreateRenderPipeline(material, attributes);
             });
 
             assert.notEqual(renderPipelineB, renderPipelineA);
@@ -177,53 +251,79 @@ describe('RendererPreparePhaseMaterialPipelineCache', () => {
         });
 
         it('lays out only the camera and the instances for a shader without parameters and lights', () => {
-            const { materialPipelineCache, bindGroupLayoutByIndex, pipelineLayouts } = createSubject();
+            const { materialPipelineCache, cameraResources, instanceResources, pipelineLayouts } = createSubject();
+            const material = new ShaderMaterial(PLAIN_SHADER);
 
-            materialPipelineCache.getOrCreateRenderPipeline(PLAIN_SHADER, createAttributes());
+            materialPipelineCache.getOrCreateRenderPipeline(material, createAttributes());
 
             assertArrayIdentical(pipelineLayouts[0].bindGroupLayouts, [
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.CAMERA],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.INSTANCES],
+                cameraResources.bindGroupLayout,
+                instanceResources.bindGroupLayout,
             ]);
         });
 
         it('lays out the material at the index 2 for a shader with parameters', () => {
-            const { materialPipelineCache, bindGroupLayoutByIndex, pipelineLayouts } = createSubject();
+            const {
+                materialPipelineCache,
+                cameraResources,
+                instanceResources,
+                materialBindGroupCache,
+                pipelineLayouts,
+            } = createSubject();
 
-            materialPipelineCache.getOrCreateRenderPipeline(PARAMETER_SHADER, createAttributes());
+            const material = new ShaderMaterial(PARAMETER_SHADER);
+
+            materialPipelineCache.getOrCreateRenderPipeline(material, createAttributes());
 
             assertArrayIdentical(pipelineLayouts[0].bindGroupLayouts, [
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.CAMERA],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.INSTANCES],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.MATERIAL],
+                cameraResources.bindGroupLayout,
+                instanceResources.bindGroupLayout,
+                materialBindGroupCache.getOrCreateBindGroupLayout(material),
             ]);
         });
 
         it('lays out the material at the index 2 and the lights at the index 3 for a shader with both', () => {
-            const { materialPipelineCache, bindGroupLayoutByIndex, pipelineLayouts } = createSubject();
+            const {
+                materialPipelineCache,
+                cameraResources,
+                instanceResources,
+                materialBindGroupCache,
+                lightResources,
+                pipelineLayouts,
+            } = createSubject();
 
-            materialPipelineCache.getOrCreateRenderPipeline(PARAMETER_AND_LIGHT_SHADER, createAttributes());
+            const material = new ShaderMaterial(PARAMETER_AND_LIGHT_SHADER);
+
+            materialPipelineCache.getOrCreateRenderPipeline(material, createAttributes());
 
             assertArrayIdentical(pipelineLayouts[0].bindGroupLayouts, [
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.CAMERA],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.INSTANCES],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.MATERIAL],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.LIGHTS],
+                cameraResources.bindGroupLayout,
+                instanceResources.bindGroupLayout,
+                materialBindGroupCache.getOrCreateBindGroupLayout(material),
+                lightResources.bindGroupLayout,
             ]);
         });
 
         it('lays out the lights at the index 3 and leaves the index 2 empty for a shader with lights only', () => {
-            const { materialPipelineCache, bindGroupLayoutByIndex, pipelineLayouts } = createSubject();
+            const {
+                materialPipelineCache,
+                cameraResources,
+                instanceResources,
+                lightResources,
+                pipelineLayouts,
+            } = createSubject();
 
-            materialPipelineCache.getOrCreateRenderPipeline(LIGHT_SHADER, createAttributes());
+            const material = new ShaderMaterial(LIGHT_SHADER);
+
+            materialPipelineCache.getOrCreateRenderPipeline(material, createAttributes());
 
             const [pipelineLayout] = pipelineLayouts;
 
             assertArrayIdentical(pipelineLayout.bindGroupLayouts.map((bindGroupLayout) => bindGroupLayout ?? null), [
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.CAMERA],
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.INSTANCES],
+                cameraResources.bindGroupLayout,
+                instanceResources.bindGroupLayout,
                 null,
-                bindGroupLayoutByIndex[ShaderBindGroupIndex.LIGHTS],
+                lightResources.bindGroupLayout,
             ]);
         });
     });

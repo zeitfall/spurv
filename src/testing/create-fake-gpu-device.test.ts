@@ -74,6 +74,52 @@ describe('createFakeGPUDevice()', () => {
         });
     });
 
+    it('records each write of bytes and of an image bitmap to a texture', () => {
+        const { gpuDevice, bytesWrites, imageBitmapWrites } = createFakeGPUDevice();
+
+        const texture = gpuDevice.createTexture({
+            size: [2, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST,
+        });
+
+        const data = new Uint8Array(8);
+        const imageBitmap = { width: 2, height: 1 } as ImageBitmap;
+
+        gpuDevice.queue.writeTexture({ texture }, data, { bytesPerRow: 8 }, [2, 1]);
+        gpuDevice.queue.copyExternalImageToTexture({ source: imageBitmap }, { texture }, [2, 1]);
+
+        assert.equal(bytesWrites.length, 1);
+        assert.equal(bytesWrites[0].texture, texture);
+        assert.equal(bytesWrites[0].data, data);
+        assert.equal(imageBitmapWrites.length, 1);
+        assert.equal(imageBitmapWrites[0].texture, texture);
+        assert.equal(imageBitmapWrites[0].imageBitmap, imageBitmap);
+    });
+
+    it('throws an Error for a write to a destroyed texture', () => {
+        const { gpuDevice } = createFakeGPUDevice();
+
+        const texture = gpuDevice.createTexture({
+            size: [2, 1],
+            format: 'rgba8unorm',
+            usage: GPUTextureUsage.COPY_DST,
+        });
+
+        const imageBitmap = { width: 2, height: 1 } as ImageBitmap;
+
+        texture.destroy();
+
+        assert.throws(() => gpuDevice.queue.writeTexture({ texture }, new Uint8Array(8), { bytesPerRow: 8 }, [2, 1]), {
+            name: 'Error',
+            message: 'writeTexture: expected a texture that is not destroyed, received a destroyed texture.',
+        });
+        assert.throws(() => gpuDevice.queue.copyExternalImageToTexture({ source: imageBitmap }, { texture }, [2, 1]), {
+            name: 'Error',
+            message: 'copyExternalImageToTexture: expected a texture that is not destroyed, received a destroyed texture.',
+        });
+    });
+
     it('counts the calls that destroy a buffer or a texture', () => {
         const { gpuDevice, buffers, textures } = createFakeGPUDevice();
         const buffer = gpuDevice.createBuffer({ size: 16, usage: GPUBufferUsage.VERTEX });
