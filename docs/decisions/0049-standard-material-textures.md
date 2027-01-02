@@ -69,9 +69,9 @@ The decision builds on these ADRs:
 
 ### Bind group 2
 
-- `MaterialShaderDescriptor` has the property `textureCount`, the number of textures that the shader reads. The number is 0 or 4.
+- `MaterialShaderDescriptor` has the property `sampledTextureCount`, the number of textures that the shader samples. The number is 0 or 4.
 - Binding 0 holds the parameters. A texture and its sampler occupy two consecutive bindings, in the order base color, metallic-roughness, occlusion, and emission.
-- The pipelines of the shaders with the same `textureCount` share the layout of bind group 2.
+- The pipelines of the shaders with the same `sampledTextureCount` share the layout of bind group 2.
 - The driver of a material provides its textures and its samplers in the order of the bindings, with `null` for a missing one.
 - The prepare phase compares the shader, the GPU textures, and the `GPUSampler` objects of a material with those of its bind group. It creates the bind group again when one of them differs.
 - The driver increases the version of the material when `emissionColor` differs from its snapshot or when the version of `uvTransform` changes.
@@ -101,7 +101,7 @@ The decision builds on these ADRs:
 - Two objects that require different scales of one image require two materials, although the materials share the texture.
 - An emissive surface does not light other surfaces. A consumer places a light beside it.
 - The default interpolation can read a neighboring image at the edge of a triangle when one texture holds several images side by side.
-- The shader with a normal map becomes the third shader of the material. It increases `textureCount` to 5. A missing normal map requires a replacement that describes a flat surface, because white does not.
+- The shader with a normal map becomes the third shader of the material. It increases `sampledTextureCount` to 5. A missing normal map requires a replacement that describes a flat surface, because white does not.
 - The strength of the occlusion of glTF, a second set of texture coordinates, and the alpha of the base color remain open until milestone 8.
 - A default device permits 16 textures and 16 samplers for each shader stage. The textured shader requires four of each.
 - Occlusion and emission join the scope of milestone 7 in [architecture.md](../architecture.md#milestones).

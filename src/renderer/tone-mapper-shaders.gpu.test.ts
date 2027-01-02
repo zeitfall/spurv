@@ -1,15 +1,12 @@
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-
-import type { RenderDevice } from '../gpu/index.ts';
 
 import { getToneMapperShader } from './tone-mapper-shaders.ts';
 import { ToneMapper } from './tone-mapper.ts';
 
 import {
     assertArrayClose,
-    createFakeCanvas,
     createTestRenderDevice,
+    readGPUDevice,
 } from '../testing/index.ts';
 
 const TEXEL_FORMAT = 'rgba32float';
@@ -19,15 +16,6 @@ const BYTES_PER_ROW_ALIGNMENT = 256;
 const TOLERANCE = 1e-5;
 
 const TONE_MAPPERS = Object.freeze(Object.values(ToneMapper));
-
-function readGPUDevice(renderDevice: RenderDevice) {
-    const canvasContext = renderDevice.createCanvasContext(createFakeCanvas(1, 1));
-    const canvasConfiguration = canvasContext.getConfiguration();
-
-    assert.ok(canvasConfiguration);
-
-    return canvasConfiguration.device;
-}
 
 describe('getToneMapperShader()', async () => {
     const renderDevice = await createTestRenderDevice();

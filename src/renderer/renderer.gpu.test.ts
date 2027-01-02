@@ -29,6 +29,14 @@ import {
 } from '../lights/index.ts';
 
 import {
+    Texture,
+    TextureSampler,
+    TextureAddressMode,
+    TextureColorSpace,
+    TextureFilterMode,
+} from '../textures/index.ts';
+
+import {
     getVertexAttributeShaderLocation,
     CAMERA_SHADER_CODE,
     INSTANCES_SHADER_CODE,
@@ -66,6 +74,11 @@ const QUAD_EDGE_OFFSET = 0.25 * 2 / CANVAS_SIZE;
 const PBR_NEUTRAL_COLOR_OFFSET = 0.04;
 const COLOR_TOLERANCE = 0.01;
 const NORMAL_TOLERANCE = 0.02;
+
+const TEXEL_COLOR_A = Object.freeze([0.2, 0.3, 0.4]);
+const TEXEL_COLOR_B = Object.freeze([0.6, 0.2, 0.3]);
+const TEXEL_COLOR_C = Object.freeze([0.3, 0.6, 0.2]);
+const TEXEL_COLOR_D = Object.freeze([0.2, 0.4, 0.7]);
 
 class CameraMaterial extends Material {
     override get shader() {
@@ -119,6 +132,7 @@ const CAMERA_MATERIAL_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze
     fragmentStageEntryPoint: 'fragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION]),
     parametersByteSize: 0,
+    sampledTextureCount: 0,
     requiresLights: false,
 });
 
@@ -165,6 +179,7 @@ const LIGHT_MATERIAL_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze(
     fragmentStageEntryPoint: 'fragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION]),
     parametersByteSize: 0,
+    sampledTextureCount: 0,
     requiresLights: true,
 });
 
@@ -218,6 +233,29 @@ function createTwoSidedQuadGeometry(normal: Vector3) {
             0, 1, 2, 0, 2, 3,
             0, 2, 1, 0, 3, 2,
         ]));
+}
+
+function createTexturedQuadGeometry() {
+    return createTwoSidedQuadGeometry(Z_AXIS).setAttribute(
+        VertexAttributeName.UV,
+        new VertexAttribute([0, 1, 1, 1, 1, 0, 0, 0], VertexFormat.FLOAT32X2),
+    );
+}
+
+function createTexelTexture(width: number, height: number, texelColors: ReadonlyArray<readonly number[]>) {
+    const bytes = texelColors.flatMap((texelColor) => [...texelColor.map((component) => 255 * component), 255]);
+
+    return new Texture(TextureColorSpace.LINEAR).setFromBytes(new Uint8Array(bytes), width, height);
+}
+
+function createFourTexelMaterial() {
+    const texture = createTexelTexture(2, 2, [TEXEL_COLOR_A, TEXEL_COLOR_B, TEXEL_COLOR_C, TEXEL_COLOR_D]);
+    const textureSampler = new TextureSampler().setMagFilter(TextureFilterMode.NEAREST);
+
+    return new StandardMaterial()
+        .setEmissionTexture(texture)
+        .setEmissionTextureSampler(textureSampler)
+        .setEmissionLuminance(1);
 }
 
 function decodeColor(pixel: Uint8Array) {
@@ -325,6 +363,52 @@ describe('Renderer', async () => {
         scene.update(0);
 
         return readCenterColor(scene, camera);
+    }
+
+    async function readQuadColors(
+        material: StandardMaterial,
+        points: ReadonlyArray<readonly [number, number]>,
+        lightSources: Array<AmbientLightSource | DirectionalLightSource> = [],
+    ) {
+        const { renderer, canvasContext } = createSubject();
+
+        const scene = new Scene();
+        const quadNode = new SceneNode();
+        const camera = new Camera(new PerspectiveProjection(degreesToRadians(90), 0.1, 10));
+        const cameraNode = new SceneNode();
+
+        quadNode.addComponent(new Mesh(createTexturedQuadGeometry(), material));
+
+        camera.setAperture(1).setShutterTime(1.2).setSensitivity(100);
+        cameraNode.addComponent(camera);
+        cameraNode.transform.position.set(0, 0, 1);
+
+        scene.root.addChild(quadNode).addChild(cameraNode);
+
+        for (const lightSource of lightSources) {
+            scene.root.addChild(new SceneNode().addComponent(new Light(lightSource)));
+        }
+
+        scene.update(0);
+        renderer.render(new RenderView(scene, camera));
+
+        const image = await readCanvasImage(canvasContext);
+
+        return points.map(([u, v]) => {
+            const pixelOffset = 4 * (CANVAS_SIZE * Math.floor(CANVAS_SIZE * v) + Math.floor(CANVAS_SIZE * u));
+
+            return decodeColor(image.pixels.subarray(pixelOffset, pixelOffset + 4));
+        });
+    }
+
+    async function assertQuadColors(
+        material: StandardMaterial,
+        points: ReadonlyArray<readonly [number, number]>,
+        expectedColors: ReadonlyArray<readonly number[]>,
+    ) {
+        const colors = await readQuadColors(material, points);
+
+        assertArrayClose(colors.flat(), expectedColors.flat(), COLOR_TOLERANCE);
     }
 
     async function readWorldNormal(normal: Vector3, rotation: Quaternion, scale: Vector3) {
@@ -765,6 +849,245 @@ describe('Renderer', async () => {
 
                 assertArrayClose(await readCenterColor(scene, camera), expectedColor, COLOR_TOLERANCE);
             }
+        });
+
+        it('adds the emission to the reflection before the exposure, with and without a texture', async () => {
+            for (const texture of [null, new Texture()]) {
+                const scene = new Scene();
+                const quadNode = new SceneNode();
+                const camera = new Camera(new PerspectiveProjection(degreesToRadians(60), 0.1, 10));
+                const cameraNode = new SceneNode();
+                const geometry = createTwoSidedQuadGeometry(Z_AXIS);
+
+                const material = new StandardMaterial()
+                    .setBaseColorTexture(texture)
+                    .setReflectance(0)
+                    .setEmissionLuminance(2);
+
+                geometry.setAttribute(
+                    VertexAttributeName.UV,
+                    new VertexAttribute([0, 1, 1, 1, 1, 0, 0, 0], VertexFormat.FLOAT32X2),
+                );
+
+                material.emissionColor.set(0.1, 0.2, 0.4);
+                quadNode.addComponent(new Mesh(geometry, material));
+
+                camera.setAperture(1).setShutterTime(0.6).setSensitivity(100);
+                cameraNode.addComponent(camera);
+                cameraNode.transform.position.set(0, 0, 2);
+
+                scene.root
+                    .addComponent(new Light(new AmbientLightSource(0.2)))
+                    .addChild(quadNode)
+                    .addChild(cameraNode);
+                scene.update(0);
+
+                assertArrayClose(await readCenterColor(scene, camera), [0.2, 0.3, 0.5], COLOR_TOLERANCE);
+            }
+        });
+
+        it('draws a texture with a different color in each corner', async () => {
+            const { renderer, canvasContext } = createSubject();
+
+            const scene = new Scene();
+            const quadNode = new SceneNode();
+            const camera = new Camera(new PerspectiveProjection(degreesToRadians(60), 0.1, 10));
+            const cameraNode = new SceneNode();
+
+            const textureSampler = new TextureSampler()
+                .setAddressModeU(TextureAddressMode.CLAMP_TO_EDGE)
+                .setAddressModeV(TextureAddressMode.CLAMP_TO_EDGE)
+                .setMagFilter(TextureFilterMode.NEAREST);
+
+            const material = createFourTexelMaterial().setEmissionTextureSampler(textureSampler);
+
+            quadNode.addComponent(new Mesh(createTexturedQuadGeometry(), material));
+            quadNode.transform.rotation.setFromAxisAngle(Y_AXIS, degreesToRadians(30));
+
+            camera.setAperture(1).setShutterTime(1.2).setSensitivity(100);
+            cameraNode.addComponent(camera);
+            cameraNode.transform.position.set(0, 0, 2.5);
+
+            scene.root.addChild(quadNode).addChild(cameraNode);
+            scene.update(0);
+
+            const renderView = new RenderView(scene, camera);
+
+            renderView.clearColor.set(1, 1, 1);
+            renderer.render(renderView);
+
+            await assertGoldenImage(await readCanvasImage(canvasContext), 'renderer-standard-material-textured-quad');
+        });
+
+        it('decodes a texture with the color space SRGB and leaves one with LINEAR unchanged', async () => {
+            const bytes = new Uint8Array([188, 137, 99, 255]);
+            const textureA = new Texture(TextureColorSpace.SRGB).setFromBytes(bytes, 1, 1);
+            const textureB = new Texture(TextureColorSpace.LINEAR).setFromBytes(bytes, 1, 1);
+            const materialA = new StandardMaterial().setEmissionTexture(textureA).setEmissionLuminance(1);
+            const materialB = new StandardMaterial().setEmissionTexture(textureB).setEmissionLuminance(1);
+
+            await assertQuadColors(materialA, [[0.5, 0.5]], [[0.503, 0.25, 0.125]]);
+            await assertQuadColors(materialB, [[0.5, 0.5]], [[188 / 255, 137 / 255, 99 / 255]]);
+        });
+
+        it('continues a texture beyond its edges by the address mode of each axis', async () => {
+            const expectedTexels = [
+                [TextureAddressMode.REPEAT, 'ABABAB'],
+                [TextureAddressMode.CLAMP_TO_EDGE, 'AAABBB'],
+                [TextureAddressMode.MIRROR_REPEAT, 'BAABBA'],
+            ] as const;
+
+            const coordinates = [-0.75, -0.25, 0.25, 0.75, 1.25, 1.75].map((coordinate) => (coordinate + 1) / 3);
+
+            for (const [addressMode, texels] of expectedTexels) {
+                const expectedColors = [...texels].map((texel) => texel === 'A' ? TEXEL_COLOR_A : TEXEL_COLOR_B);
+
+                const materialU = new StandardMaterial()
+                    .setEmissionTexture(createTexelTexture(2, 1, [TEXEL_COLOR_A, TEXEL_COLOR_B]))
+                    .setEmissionTextureSampler(
+                        new TextureSampler().setAddressModeU(addressMode).setMagFilter(TextureFilterMode.NEAREST),
+                    )
+                    .setEmissionLuminance(1);
+
+                const materialV = new StandardMaterial()
+                    .setEmissionTexture(createTexelTexture(1, 2, [TEXEL_COLOR_A, TEXEL_COLOR_B]))
+                    .setEmissionTextureSampler(
+                        new TextureSampler().setAddressModeV(addressMode).setMagFilter(TextureFilterMode.NEAREST),
+                    )
+                    .setEmissionLuminance(1);
+
+                materialU.uvTransform.scale.set(3, 1);
+                materialU.uvTransform.position.set(-1, 0);
+                materialV.uvTransform.scale.set(1, 3);
+                materialV.uvTransform.position.set(0, -1);
+
+                await assertQuadColors(materialU, coordinates.map((u) => [u, 0.5]), expectedColors);
+                await assertQuadColors(materialV, coordinates.map((v) => [0.5, v]), expectedColors);
+            }
+        });
+
+        it('repeats a texture by the scale of the transform of the texture coordinates', async () => {
+            const material = createFourTexelMaterial();
+
+            material.uvTransform.scale.set(2, 2);
+
+            await assertQuadColors(
+                material,
+                [[0.125, 0.125], [0.375, 0.125], [0.625, 0.125], [0.125, 0.375], [0.875, 0.875]],
+                [TEXEL_COLOR_A, TEXEL_COLOR_B, TEXEL_COLOR_A, TEXEL_COLOR_C, TEXEL_COLOR_D],
+            );
+        });
+
+        it('rotates the texture coordinates around the upper left corner of the image', async () => {
+            const material = createFourTexelMaterial();
+
+            material.uvTransform.setRotation(degreesToRadians(90));
+
+            await assertQuadColors(
+                material,
+                [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
+                [TEXEL_COLOR_B, TEXEL_COLOR_D, TEXEL_COLOR_A, TEXEL_COLOR_C],
+            );
+        });
+
+        it('moves the texture coordinates by the position of their transform', async () => {
+            const material = createFourTexelMaterial();
+
+            material.uvTransform.position.set(0.5, 0);
+
+            await assertQuadColors(
+                material,
+                [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]],
+                [TEXEL_COLOR_B, TEXEL_COLOR_A, TEXEL_COLOR_D, TEXEL_COLOR_C],
+            );
+        });
+
+        it('scales the texture coordinates before it rotates them and moves them last', async () => {
+            const material = createFourTexelMaterial();
+
+            material.uvTransform.setRotation(degreesToRadians(90));
+            material.uvTransform.scale.set(2, 1);
+            material.uvTransform.position.set(0.5, 0);
+
+            await assertQuadColors(
+                material,
+                [[0.125, 0.25], [0.375, 0.25], [0.125, 0.75], [0.375, 0.75]],
+                [TEXEL_COLOR_A, TEXEL_COLOR_C, TEXEL_COLOR_B, TEXEL_COLOR_D],
+            );
+        });
+
+        it('multiplies the base color by the base color texture', async () => {
+            const material = new StandardMaterial()
+                .setBaseColorTexture(createTexelTexture(1, 1, [[0.8, 0.6, 0.8]]))
+                .setReflectance(0);
+
+            material.baseColor.set(0.5, 1, 0.625);
+
+            const [color] = await readQuadColors(material, [[0.5, 0.5]], [new AmbientLightSource(1)]);
+
+            assertArrayClose(color, [0.4, 0.6, 0.5], COLOR_TOLERANCE);
+        });
+
+        it('multiplies the metallic value by the channel blue of the metallic-roughness texture', async () => {
+            const material = new StandardMaterial()
+                .setMetallicRoughnessTexture(createTexelTexture(1, 1, [[0, 1, 0.8]]))
+                .setMetallic(0.5)
+                .setReflectance(0.5);
+
+            material.baseColor.set(0.2, 0.3, 0.5);
+
+            const [color] = await readQuadColors(material, [[0.5, 0.5]], [new AmbientLightSource(1)]);
+
+            assertArrayClose(color, [0.44, 0.51, 0.65], COLOR_TOLERANCE);
+        });
+
+        it('multiplies the roughness by the channel green of the metallic-roughness texture', async () => {
+            const material = new StandardMaterial()
+                .setMetallicRoughnessTexture(createTexelTexture(1, 1, [[0, 0.8, 1]]))
+                .setMetallic(1)
+                .setRoughness(0.75);
+
+            material.baseColor.set(0.2, 0.3, 0.5);
+
+            const illuminance = 4 * Math.PI * Math.pow(0.6, 4);
+            const [color] = await readQuadColors(material, [[0.5, 0.5]], [new DirectionalLightSource(illuminance)]);
+
+            assertArrayClose(color, [0.2, 0.3, 0.5], COLOR_TOLERANCE);
+        });
+
+        it('multiplies the reflection of an ambient light by the channel red of the occlusion texture', async () => {
+            const material = new StandardMaterial()
+                .setOcclusionTexture(createTexelTexture(1, 1, [[0.4, 1, 1]]))
+                .setReflectance(0);
+
+            material.baseColor.set(0.5, 0.75, 1);
+
+            const [color] = await readQuadColors(material, [[0.5, 0.5]], [new AmbientLightSource(1)]);
+
+            assertArrayClose(color, [0.2, 0.3, 0.4], COLOR_TOLERANCE);
+        });
+
+        it('leaves the reflection of a directional light unchanged by the occlusion texture', async () => {
+            const material = new StandardMaterial()
+                .setOcclusionTexture(createTexelTexture(1, 1, [[0, 1, 1]]))
+                .setReflectance(0);
+
+            material.baseColor.set(0.2, 0.3, 0.5);
+
+            const lightSources = [new AmbientLightSource(1), new DirectionalLightSource(Math.PI)];
+            const [color] = await readQuadColors(material, [[0.5, 0.5]], lightSources);
+
+            assertArrayClose(color, [0.2, 0.3, 0.5], COLOR_TOLERANCE);
+        });
+
+        it('multiplies the emission by the emission texture', async () => {
+            const material = new StandardMaterial()
+                .setEmissionTexture(createTexelTexture(1, 1, [[0.8, 0.6, 0.8]]))
+                .setEmissionLuminance(2);
+
+            material.emissionColor.set(0.25, 0.5, 0.3125);
+
+            await assertQuadColors(material, [[0.5, 0.5]], [[0.4, 0.6, 0.5]]);
         });
 
         it('adds up the lights of different kinds in one frame', async () => {

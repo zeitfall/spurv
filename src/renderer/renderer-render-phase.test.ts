@@ -215,8 +215,8 @@ function createFrameResources(batchRecordOptions: FakeBatchRecordOptions[]) {
         depthTextureView: findOrCreateLabeled<GPUTextureView>('depthTextureView'),
         cameraBindGroup: findOrCreateLabeled<GPUBindGroup>('cameraBindGroup'),
         instanceBindGroup: findOrCreateLabeled<GPUBindGroup>('instanceBindGroup'),
+        lightBindGroup: findOrCreateLabeled<GPUBindGroup>('lightBindGroup'),
         batchRecords,
-        lightsBindGroup: findOrCreateLabeled<GPUBindGroup>('lightsBindGroup'),
         toneMappingRenderPipeline: findOrCreateLabeled<GPURenderPipeline>('toneMappingRenderPipeline'),
     };
 
@@ -342,8 +342,8 @@ describe('RendererRenderPhase', () => {
             renderPhase.execute(createFramePacket(), createFrameResources([]), createFrameDrawList([], []));
 
             assert.deepEqual(renderPasses[1].commands, [
-                'setBindGroup 0 hdrTextureBindGroup',
                 'setPipeline toneMappingRenderPipeline',
+                'setBindGroup 0 hdrTextureBindGroup',
                 'draw 3',
                 'end',
             ]);
@@ -357,7 +357,7 @@ describe('RendererRenderPhase', () => {
             assert.deepEqual(renderPasses[0].commands, [
                 'setBindGroup 0 cameraBindGroup',
                 'setBindGroup 1 instanceBindGroup',
-                'setBindGroup 3 lightsBindGroup',
+                'setBindGroup 3 lightBindGroup',
                 'end',
             ]);
         });

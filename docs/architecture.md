@@ -26,9 +26,10 @@ Three areas of the repository lie outside the layers. `src/testing` holds the he
 
 The code style orders the files and the types of a module by the stages that the following table lists ([code-style.md](code-style.md#files)). A module that the table of the stages omits has no stages.
 
-| Module  | Stages                                                                            |
-| ------- | --------------------------------------------------------------------------------- |
-| `input` | system, device, control, source, modifier, trigger, mapping, action, action state |
+| Module     | Stages                                                                            |
+| ---------- | --------------------------------------------------------------------------------- |
+| `input`    | system, device, control, source, modifier, trigger, mapping, action, action state |
+| `renderer` | render target, camera, instance, light, geometry, texture, material               |
 
 ## Milestones
 
@@ -42,7 +43,7 @@ A milestone is a vertical slice of the library that ends in a runnable example i
 | 4 | `04-input`       | Keyboard and mouse input through actions and mapping contexts. `input`; a first-person camera that the example computes.                                         | Done    |
 | 5 | `05-controllers` | Orbit and fly camera controllers on top of `input`.                                                                                                              | Done    |
 | 6 | `06-lighting`    | Lights in physical units and a metallic-roughness material. `lights`; exposure; render views; HDR and tone mapping; predefined shapes; image tests, added first. | Done    |
-| 7 | `07-textures`    | Textured materials. Image loading; samplers; mipmap generation; sRGB and linear data; normal maps with tangents.                                                 | Planned |
+| 7 | `07-textures`    | Textured materials. Samplers; mipmap generation; sRGB and linear data; occlusion and emission; normal maps with tangents.                                        | Planned |
 | 8 | `08-gltf`        | Static scenes from glTF. All accessor formats; node hierarchies; alpha and double-sided materials; the release of GPU resources.                                 | Planned |
 
 The milestones after milestone 8 have no numbers yet. Their intended order is as follows:
@@ -66,6 +67,6 @@ An example never changes only to use a newer part of the library.
 
 This table lists the questions that span several modules. The plan of a module keeps a question that concerns only that module.
 
-| Topic         | Question                                                   | Resolved in                |
-| ------------- | ---------------------------------------------------------- | -------------------------- |
-| Asset loading | Which modules hold the texture loader and the model loader | ADRs of milestones 7 and 8 |
+| Topic         | Question                            | Resolved in        |
+| ------------- | ----------------------------------- | ------------------ |
+| Asset loading | Which module holds the model loader | ADR of milestone 8 |

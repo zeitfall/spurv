@@ -20,6 +20,14 @@ interface MaterialShaderDescriptor extends ShaderDescriptor {
     parametersByteSize: number;
 
     /**
+     * The number of textures that the shader samples, or 0 for a shader without textures.
+     *
+     * @remarks Each texture has a sampler of its own, so each texture occupies two bindings.
+     * @remarks The number does not depend on the textures that a material holds.
+     */
+    sampledTextureCount: number;
+
+    /**
      * Indicates whether the shader reads the lights of a scene.
      */
     requiresLights: boolean;

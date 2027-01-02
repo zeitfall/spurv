@@ -52,6 +52,12 @@ describe('NormalMaterial', () => {
             assert.equal(material.shader.parametersByteSize, 0);
         });
 
+        it('samples no textures', () => {
+            const material = new NormalMaterial();
+
+            assert.equal(material.shader.sampledTextureCount, 0);
+        });
+
         it('requires no lights', () => {
             const material = new NormalMaterial();
 

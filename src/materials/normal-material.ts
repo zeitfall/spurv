@@ -73,6 +73,7 @@ const NORMAL_MATERIAL_SHADER: Readonly<MaterialShaderDescriptor> = Object.freeze
     fragmentStageEntryPoint: 'fragmentStage',
     requiredAttributeNames: Object.freeze([VertexAttributeName.POSITION, VertexAttributeName.NORMAL]),
     parametersByteSize: 0,
+    sampledTextureCount: 0,
     requiresLights: false,
 });
 

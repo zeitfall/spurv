@@ -14,6 +14,7 @@ const PREFERRED_CANVAS_FORMAT = 'rgba8unorm';
  * @remarks The device is destroyed and the GPU object of the package is released when the tests of the suite or the
  * test that calls this function end.
  * @remarks An uncaptured GPU error or a failed compilation of a shader fails the running test.
+ * @remarks The device permits copies from every texture that is not transient, so a test can read its texels.
  * @remarks The queue of the device accepts a `DataView` as a browser does, although the package rejects it.
  */
 async function createTestRenderDevice() {
@@ -29,6 +30,7 @@ async function createTestRenderDevice() {
 
     const gpuDevice = await gpuAdapter.requestDevice();
 
+    permitTextureCopies(gpuDevice);
     acceptDataViews(gpuDevice.queue);
 
     const renderDevice = new RenderDevice(gpuDevice, PREFERRED_CANVAS_FORMAT);
@@ -51,6 +53,18 @@ async function createTestRenderDevice() {
     });
 
     return renderDevice;
+}
+
+function permitTextureCopies(gpuDevice: GPUDevice) {
+    const createTexture = gpuDevice.createTexture.bind(gpuDevice);
+
+    gpuDevice.createTexture = (descriptor) => {
+        if ((descriptor.usage & GPUTextureUsage.TRANSIENT_ATTACHMENT) !== 0) {
+            return createTexture(descriptor);
+        }
+
+        return createTexture({ ...descriptor, usage: descriptor.usage | GPUTextureUsage.COPY_SRC });
+    };
 }
 
 function acceptDataViews(queue: GPUQueue) {

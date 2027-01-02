@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { RenderDevice } from '../gpu/index.ts';
 
+import { RendererPreparePhaseRenderTargetResources } from './renderer-prepare-phase-render-target-resources.ts';
 import { RendererPreparePhaseToneMapperPipelineCache } from './renderer-prepare-phase-tone-mapper-pipeline-cache.ts';
 import { getToneMapperShader } from './tone-mapper-shaders.ts';
 import { ToneMapper } from './tone-mapper.ts';
@@ -12,14 +13,14 @@ import { assertArrayIdentical, createFakeGPUDevice } from '../testing/index.ts';
 function createSubject() {
     const fakeDevice = createFakeGPUDevice();
     const renderDevice = new RenderDevice(fakeDevice.gpuDevice, 'rgba8unorm');
-    const hdrTextureBindGroupLayout = renderDevice.createBindGroupLayout({ entries: [] });
+    const renderTargetResources = new RendererPreparePhaseRenderTargetResources(renderDevice);
 
     const toneMapperPipelineCache = new RendererPreparePhaseToneMapperPipelineCache(
         renderDevice,
-        hdrTextureBindGroupLayout,
+        renderTargetResources,
     );
 
-    return { toneMapperPipelineCache, hdrTextureBindGroupLayout, ...fakeDevice };
+    return { toneMapperPipelineCache, renderTargetResources, ...fakeDevice };
 }
 
 describe('RendererPreparePhaseToneMapperPipelineCache', () => {
@@ -58,10 +59,10 @@ describe('RendererPreparePhaseToneMapperPipelineCache', () => {
             assert.equal(renderPipelineC, renderPipelineA);
         });
 
-        it('shares one layout with the given bind group layout between the render pipelines', () => {
+        it('shares one layout with the bind group layout of the HDR texture between the render pipelines', () => {
             const {
                 toneMapperPipelineCache,
-                hdrTextureBindGroupLayout,
+                renderTargetResources,
                 pipelineLayouts,
                 renderPipelines,
             } = createSubject();
@@ -70,7 +71,7 @@ describe('RendererPreparePhaseToneMapperPipelineCache', () => {
             toneMapperPipelineCache.getOrCreateRenderPipeline(ToneMapper.AGX);
 
             assert.equal(pipelineLayouts.length, 1);
-            assertArrayIdentical(pipelineLayouts[0].bindGroupLayouts, [hdrTextureBindGroupLayout]);
+            assertArrayIdentical(pipelineLayouts[0].bindGroupLayouts, [renderTargetResources.hdrTextureBindGroupLayout]);
             assert.equal(renderPipelines[0].descriptor.layout, pipelineLayouts[0]);
             assert.equal(renderPipelines[1].descriptor.layout, pipelineLayouts[0]);
         });

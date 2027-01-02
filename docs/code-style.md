@@ -616,6 +616,7 @@ The parameters of all functions, methods and constructors included, follow these
 - Boolean parameters are not used. Separate methods or an options property express the choice.
 - Value types take positional parameters, with default values for the optional ones.
 - A `#private` method on a hot path takes positional parameters, whatever their number. The same rule applies to a function on a hot path that the `index.ts` of its module does not re-export.
+- The constructor of a class that `index.ts` does not re-export takes positional parameters when each parameter is an instance of a different class.
 - A method with four parameters takes positional parameters when the other methods of its class that create the same kind of object have fewer.
 - Any other function takes an options object when it has more than three parameters or more than one optional parameter: `new ClassA({ optionA, optionB })`.
 - A single optional parameter is positional, stands last, and has a default value: `methodA(array, arrayOffset = 0)`.
@@ -778,7 +779,7 @@ These rules complete the order:
 - A function precedes the functions that it calls. Functions with the same caller follow the order of their first calls. A function that several functions call follows all of its callers.
 - In the structure of an input or an output, the built-in values come first. The locations follow in ascending order.
 
-Only an entry point accesses the variables of a bind group. Any other function receives the values that it requires as parameters. A function that requires a whole array of a storage buffer is an exception. It accesses the array directly.
+Only an entry point accesses the variables of a bind group. Any other function receives the values that it requires as parameters. A function that requires a whole array of a storage buffer is an exception. It directly accesses the array and the other variables of the same bind group.
 
 The names in shader code follow these rules:
 
